@@ -349,7 +349,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .product-grid .product-card-media { margin: 0 0 0.6rem; border-radius: 12px; }
   .product-grid .product-card-media img { height: auto; aspect-ratio: 1; }
   .product-grid h2, .product-grid h3 { margin: 0 0 0.5rem; font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
-  .product-grid p:not(.pill) { display: none; }
+  .product-grid .product-card p:not(.pill) { display: none; }
+  .product-grid > p { grid-column: 1 / -1; }
   .product-grid .pill { margin: 0 0 0.3rem; font-size: 0.62rem; letter-spacing: 0.06em; }
   .product-grid .card-meta { margin-top: auto; }
   .card-meta { grid-template-columns: 1fr auto; align-items: center; }
