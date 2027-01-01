@@ -1,192 +1,159 @@
 {% extends 'base.html' %}
 {% block title %}Checkout | {{ store_settings.name|default:"TG11 Shop" }}{% endblock %}
 {% block content %}
-<section class="section-header">
+<section class="page-head">
   <div>
     <p class="eyebrow">Checkout</p>
     <h1>Review and pay</h1>
+    <p class="lead">You pay on the payment provider's own secure page, so the shop never stores your card details.</p>
   </div>
-  <p>Orders are processed securely with Stripe Checkout, and Django stores only payment references.</p>
 </section>
-<form method="post" class="checkout-grid">
+<form method="post" class="split">
   {% csrf_token %}
-  <aside class="summary-card checkout-summary-card">
+  <div class="card-stack">
+    {% if form.errors %}
+      <div class="flash error" role="alert">
+        {% if form.non_field_errors %}{{ form.non_field_errors }}{% else %}Please fix the highlighted fields below.{% endif %}
+      </div>
+    {% endif %}
+
+    <section class="stack-card">
+      <h2>Shipping</h2>
+      {% include 'includes/field.html' with field=form.email label='Email' %}
+      {% if form.shipping_address.field.queryset.exists %}
+        {% include 'includes/field.html' with field=form.shipping_address label='Ship to' %}
+      {% endif %}
+      <div id="new-shipping-address" class="field">
+        <div class="form-grid">
+          {% include 'includes/field.html' with field=form.full_name label='Full name' %}
+          {% include 'includes/field.html' with field=form.company_name label='Company (optional)' %}
+          {% include 'includes/field.html' with field=form.line1 label='Address' wide=True %}
+          {% include 'includes/field.html' with field=form.line2 label='Apartment, suite, etc. (optional)' wide=True %}
+          {% include 'includes/field.html' with field=form.city label='City' %}
+          {% include 'includes/field.html' with field=form.state %}
+          {% include 'includes/field.html' with field=form.postal_code label='Postal code' %}
+          {% include 'includes/field.html' with field=form.country label='Country' %}
+          {% include 'includes/field.html' with field=form.phone_number label='Phone (optional)' %}
+        </div>
+        {% if request.user.is_authenticated %}
+          {% include 'includes/field.html' with field=form.save_address label='Save this shipping address' %}
+        {% endif %}
+      </div>
+    </section>
+
+    {% if shipping_quotes %}
+      <section class="stack-card">
+        <h2>Shipping method</h2>
+        <div class="choice-list">
+          {% for quote in shipping_quotes %}
+            <label class="choice">
+              <input type="radio" name="shipping_rate_rule" value="{{ quote.quote_id }}" {% if forloop.first %}checked{% endif %}>
+              <span>
+                <strong>{{ quote.carrier }} {{ quote.method_name }}</strong>
+                <small>{{ quote.estimated_min_days }}{% if quote.estimated_max_days != quote.estimated_min_days %}-{{ quote.estimated_max_days }}{% endif %} business days</small>
+                {% for message in quote.messages %}
+                  {% if 'fallback rate because' not in message %}<small>{{ message }}</small>{% endif %}
+                {% endfor %}
+              </span>
+              {% if shipping_is_free and quote.amount %}
+                <strong><s>${{ quote.amount }}</s> Free</strong>
+              {% else %}
+                <strong>{% if quote.amount %}${{ quote.amount }}{% else %}Free{% endif %}</strong>
+              {% endif %}
+            </label>
+          {% endfor %}
+        </div>
+        {{ form.shipping_rate_rule.errors }}
+        <input type="hidden" name="confirm_checkout" value="1">
+        <input type="hidden" name="shipping_signature" value="{{ shipping_signature }}">
+      </section>
+
+      {% if foxpay_available or paypal_available %}
+        <section class="stack-card">
+          <h2 id="payment-heading">Payment</h2>
+          <div class="choice-list" role="radiogroup" aria-labelledby="payment-heading">
+            <label class="choice">
+              <input type="radio" name="payment_provider" value="stripe" checked>
+              <span><strong>Card, Apple Pay or Google Pay</strong><small>Through Stripe</small></span>
+            </label>
+            {% if foxpay_available %}
+              <label class="choice">
+                <input type="radio" name="payment_provider" value="foxpay">
+                <span><strong>Fox Pay</strong><small>Card, crypto or a saved method, by TG11</small></span>
+              </label>
+            {% endif %}
+            {% if paypal_available %}
+              <label class="choice">
+                <input type="radio" name="payment_provider" value="paypal">
+                <span><strong>PayPal</strong><small>Your PayPal balance or a card</small></span>
+              </label>
+            {% endif %}
+          </div>
+        </section>
+      {% endif %}
+    {% else %}
+      {{ form.shipping_rate_rule.as_hidden }}
+    {% endif %}
+
+    <section class="stack-card">
+      <h2>Billing</h2>
+      {% include 'includes/field.html' with field=form.same_as_shipping label='Billing is the same as shipping' %}
+      <div id="billing-details" class="field">
+        {% if form.billing_address.field.queryset.exists %}
+          {% include 'includes/field.html' with field=form.billing_address label='Bill to' %}
+        {% endif %}
+        <div id="new-billing-address" class="field">
+          <div class="form-grid">
+            {% include 'includes/field.html' with field=form.billing_full_name label='Full name' wide=True %}
+            {% include 'includes/field.html' with field=form.billing_line1 label='Address' wide=True %}
+            {% include 'includes/field.html' with field=form.billing_line2 label='Apartment, suite, etc. (optional)' wide=True %}
+            {% include 'includes/field.html' with field=form.billing_city label='City' %}
+            {% include 'includes/field.html' with field=form.billing_state %}
+            {% include 'includes/field.html' with field=form.billing_postal_code label='Postal code' %}
+            {% include 'includes/field.html' with field=form.billing_country label='Country' %}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stack-card">
+      <h2>Extras</h2>
+      {% include 'includes/field.html' with field=form.coupon_code label='Coupon code (optional)' %}
+      {% include 'includes/field.html' with field=form.notes label='Order notes (optional)' %}
+    </section>
+  </div>
+
+  <aside class="summary-card">
     <h2>Order summary</h2>
     {% for item in cart.items.all %}
       <div class="summary-line">
         <span>
-          {{ item.product.name }} x {{ item.quantity }}
+          {{ item.product.name }} × {{ item.quantity }}
           {% if item.custom_request %}<small>Custom: {{ item.custom_request }}</small>{% endif %}
         </span>
-        <strong>${{ item.line_total }}</strong>
+        <span>${{ item.line_total }}</span>
       </div>
     {% endfor %}
     <div class="summary-line"><span>Subtotal</span><strong>${{ totals.subtotal }}</strong></div>
     {% if totals.discount_total %}
       <div class="summary-line"><span>Discount</span><strong>-${{ totals.discount_total }}</strong></div>
     {% endif %}
-    {% if totals.shipping_total %}
-      <div class="summary-line"><span>Shipping</span><strong>${{ totals.shipping_total }}</strong></div>
-    {% endif %}
+    <div class="summary-line">
+      <span>Shipping</span>
+      {% if not totals.shipping_quote %}<strong class="pending">Not included yet</strong>
+      {% elif totals.shipping_total %}<strong>${{ totals.shipping_total }}</strong>
+      {% else %}<strong>Free</strong>{% endif %}
+    </div>
     {% if totals.tax_total %}
       <div class="summary-line"><span>Tax</span><strong>${{ totals.tax_total }}</strong></div>
     {% endif %}
-    <div class="summary-line total"><span>Total</span><strong>${{ totals.grand_total }}</strong></div>
-    {% if form.errors %}
-      <div class="error-list">{{ form.errors }}</div>
+    <div class="summary-line total"><span>{% if quote_preview_ready %}Total{% else %}Total so far{% endif %}</span><strong>${{ totals.grand_total }}</strong></div>
+    {% if shipping_quotes|length > 1 and not shipping_is_free %}
+      <small>This total uses {{ totals.shipping_quote.method_name|default:"the first shipping method" }}. The payment page shows the final amount.</small>
     {% endif %}
-    <button class="button primary" type="submit">{% if quote_preview_ready %}Continue to payment{% else %}Get shipping rates{% endif %}</button>
+    <button class="button primary block" type="submit">{% if quote_preview_ready %}Continue to payment{% else %}Get shipping rates{% endif %}</button>
   </aside>
-
-  <section class="stack-card">
-    <h2>Shipping</h2>
-    {{ form.email.label_tag }}{{ form.email }}
-    {{ form.shipping_address.label_tag }}{{ form.shipping_address }}
-    <p class="form-hint">Country is auto-detected when possible, but you can always change it.</p>
-    <div class="form-grid">
-      {{ form.full_name.label_tag }}{{ form.full_name }}
-      {{ form.company_name.label_tag }}{{ form.company_name }}
-      {{ form.line1.label_tag }}{{ form.line1 }}
-      {{ form.line2.label_tag }}{{ form.line2 }}
-      {{ form.city.label_tag }}{{ form.city }}
-      {{ form.state.label_tag }}{{ form.state }}
-      {{ form.postal_code.label_tag }}{{ form.postal_code }}
-      {{ form.country.label_tag }}{{ form.country }}
-      {{ form.phone_number.label_tag }}{{ form.phone_number }}
-    </div>
-    {% if request.user.is_authenticated %}
-      <label class="checkbox-row">{{ form.save_address }} Save this shipping address</label>
-    {% endif %}
-    <label class="checkbox-row">{{ form.same_as_shipping }} Billing is the same as shipping</label>
-    {% if shipping_quotes %}
-      <div class="shipping-options">
-        <h3>Shipping method</h3>
-        {% for quote in shipping_quotes %}
-          <label class="shipping-option">
-            <input type="radio" name="shipping_rate_rule" value="{{ quote.quote_id }}" {% if forloop.first %}checked{% endif %}>
-            <span>
-              <strong>{{ quote.carrier }} {{ quote.method_name }}</strong>
-              <small>{{ quote.estimated_min_days }}{% if quote.estimated_max_days != quote.estimated_min_days %}-{{ quote.estimated_max_days }}{% endif %} business days{% if quote.fallback %} fallback{% endif %}</small>
-              {% for message in quote.messages %}
-                <small>{{ message }}</small>
-              {% endfor %}
-            </span>
-            <strong>${{ quote.amount }}</strong>
-          </label>
-        {% endfor %}
-      </div>
-      <input type="hidden" name="confirm_checkout" value="1">
-      {% if foxpay_available or paypal_available %}
-      <fieldset class="payment-choice" style="border:1px solid var(--border,#ddd);border-radius:10px;padding:.75rem;margin:.75rem 0;">
-        <legend style="padding:0 .4rem;">How would you like to pay?</legend>
-        <label style="display:block;margin:.2rem 0;">
-          <input type="radio" name="payment_provider" value="stripe" checked> Card, Apple Pay or Google Pay <span class="muted">(Stripe)</span>
-        </label>
-        {% if foxpay_available %}
-        <label style="display:block;margin:.2rem 0;">
-          <input type="radio" name="payment_provider" value="foxpay"> Fox Pay <span class="muted">(card, crypto or a saved method, by TG11)</span>
-        </label>
-        {% endif %}
-        {% if paypal_available %}
-        <label style="display:block;margin:.2rem 0;">
-          <input type="radio" name="payment_provider" value="paypal"> PayPal <span class="muted">(your PayPal balance or a card)</span>
-        </label>
-        {% endif %}
-      </fieldset>
-      {% endif %}
-      <input type="hidden" name="shipping_signature" value="{{ shipping_signature }}">
-    {% else %}
-      {{ form.shipping_rate_rule.as_hidden }}
-    {% endif %}
-  </section>
-
-  <section class="stack-card">
-    <h2>Billing</h2>
-    {{ form.billing_address.label_tag }}{{ form.billing_address }}
-    <p class="form-hint">Billing fields adapt to your selected country or region.</p>
-    <div class="form-grid">
-      {{ form.billing_full_name.label_tag }}{{ form.billing_full_name }}
-      {{ form.billing_line1.label_tag }}{{ form.billing_line1 }}
-      {{ form.billing_line2.label_tag }}{{ form.billing_line2 }}
-      {{ form.billing_city.label_tag }}{{ form.billing_city }}
-      {{ form.billing_state.label_tag }}{{ form.billing_state }}
-      {{ form.billing_postal_code.label_tag }}{{ form.billing_postal_code }}
-      {{ form.billing_country.label_tag }}{{ form.billing_country }}
-    </div>
-    {{ form.coupon_code.label_tag }}{{ form.coupon_code }}
-    {{ form.notes.label_tag }}{{ form.notes }}
-  </section>
-
 </form>
-
-<style>
-  .checkout-grid {
-    align-items: start;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(260px, 0.9fr);
-  }
-
-  .checkout-summary-card {
-    position: sticky;
-    top: 1rem;
-    grid-column: 3;
-  }
-
-  .checkout-grid > .stack-card:first-of-type {
-    grid-column: 1;
-  }
-
-  .checkout-grid > .stack-card:last-of-type {
-    grid-column: 2;
-  }
-
-  .shipping-options {
-    display: grid;
-    gap: 0.75rem;
-    margin-top: 1rem;
-  }
-
-  .form-hint {
-    color: var(--muted);
-    font-size: 0.9rem;
-    margin: 0.25rem 0 0.75rem;
-  }
-
-  .shipping-option {
-    align-items: center;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    display: grid;
-    gap: 0.75rem;
-    grid-template-columns: auto 1fr auto;
-    padding: 0.75rem;
-  }
-
-  .shipping-option span {
-    display: grid;
-    gap: 0.15rem;
-  }
-
-  .shipping-option small {
-    color: var(--muted);
-  }
-
-  @media (max-width: 980px) {
-    .checkout-grid {
-      grid-template-columns: 1fr;
-    }
-
-    .checkout-summary-card {
-      position: static;
-      grid-column: auto;
-      order: -1;
-    }
-
-    .checkout-grid > .stack-card:first-of-type,
-    .checkout-grid > .stack-card:last-of-type {
-      grid-column: auto;
-    }
-  }
-</style>
 
 <script>
   (function () {
@@ -266,7 +233,36 @@
       }
     }
 
-    document.addEventListener('DOMContentLoaded', applyCountryDefaults);
+    // Show only the address fields that are needed. A section with an error stays open.
+    function applySectionVisibility() {
+      const saved = document.getElementById('id_shipping_address');
+      const same = document.getElementById('id_same_as_shipping');
+      const savedBilling = document.getElementById('id_billing_address');
+      const toggle = function (id, show) {
+        const section = document.getElementById(id);
+        if (section) {
+          section.hidden = !show && !section.querySelector('.errorlist');
+        }
+      };
+      toggle('new-shipping-address', !(saved && saved.value));
+      toggle('billing-details', !(same && same.checked));
+      toggle('new-billing-address', !(savedBilling && savedBilling.value));
+    }
+
+    function setUpSections() {
+      ['id_shipping_address', 'id_same_as_shipping', 'id_billing_address'].forEach(function (id) {
+        const control = document.getElementById(id);
+        if (control) {
+          control.addEventListener('change', applySectionVisibility);
+        }
+      });
+      applySectionVisibility();
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      applyCountryDefaults();
+      setUpSections();
+    });
   })();
 </script>
 {% endblock %}

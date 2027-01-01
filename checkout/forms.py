@@ -50,7 +50,7 @@ COUNTRY_CHOICES = [
 
 class CheckoutForm(forms.Form):
     email = forms.EmailField(required=False)
-    shipping_address = forms.ModelChoiceField(queryset=Address.objects.none(), required=False, empty_label='Use a new shipping address')
+    shipping_address = forms.ModelChoiceField(queryset=Address.objects.none(), required=False, empty_label='A new address')
     full_name = forms.CharField(max_length=255, required=False)
     company_name = forms.CharField(max_length=255, required=False)
     line1 = forms.CharField(max_length=255, required=False)
@@ -62,7 +62,7 @@ class CheckoutForm(forms.Form):
     phone_number = forms.CharField(max_length=32, required=False)
     save_address = forms.BooleanField(required=False, initial=True)
     same_as_shipping = forms.BooleanField(required=False, initial=True)
-    billing_address = forms.ModelChoiceField(queryset=Address.objects.none(), required=False, empty_label='Use shipping address')
+    billing_address = forms.ModelChoiceField(queryset=Address.objects.none(), required=False, empty_label='A new address')
     billing_full_name = forms.CharField(max_length=255, required=False)
     billing_line1 = forms.CharField(max_length=255, required=False)
     billing_line2 = forms.CharField(max_length=255, required=False)

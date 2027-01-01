@@ -60,7 +60,7 @@
           <button id="theme-toggle" type="button" class="button ghost theme-toggle" aria-label="Toggle color theme">Theme: light</button>
         </div>
       </div>
-      <div class="hero-ribbon">{{ store_settings.motd|default:"Secure checkout powered by Stripe." }}</div>
+      <div class="hero-ribbon">{{ store_settings.motd|default:"Secure checkout with Stripe, Fox Pay or PayPal." }}</div>
     </header>
 
     {% if messages %}
@@ -86,7 +86,7 @@
         <a href="/changelog/">Changelog</a>
         <a href="/support/">Support</a>
       </nav>
-      <p>{{ store_settings.footer_text|default:"Payments run through Stripe Checkout. Fulfillment jobs queue after payment." }}</p>
+      <p>{{ store_settings.footer_text|default:"Pay securely with Stripe, Fox Pay or PayPal. Orders are sent for fulfillment after payment." }}</p>
       <p class="muted">Copyleft 2026 TG11 LLC</p>
     </footer>
   </div>

@@ -114,6 +114,33 @@ class CheckoutTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Tax could not be calculated')
 
+    def test_first_checkout_page_shows_items_and_totals(self):
+        response = self.client.get(reverse('checkout:start'))
+
+        self.assertContains(response, 'TG11 Tee × 1')
+        self.assertContains(response, '<strong>$30.00</strong>', html=True)
+        self.assertContains(response, 'Not included yet')
+
+    def test_free_shipping_is_shown_as_free(self):
+        self.client.get(reverse('checkout:start'))
+        Cart.objects.get(user=self.user).items.update(quantity=4)
+
+        response = self.client.post(reverse('checkout:start'), {'shipping_address': self.address.pk, 'same_as_shipping': True})
+
+        self.assertContains(response, '<strong><s>$6.95</s> Free</strong>', html=True)
+        self.assertEqual(response.context['totals'].grand_total, Decimal('120.00'))
+
+    def test_changed_address_asks_for_new_shipping_rates(self):
+        self.client.post(reverse('checkout:start'), {'shipping_address': self.address.pk, 'same_as_shipping': True})
+        other = Address.objects.create(user=self.user, full_name='Buyer Person', line1='9 Other St', city='Albany', postal_code='12207', country='US')
+
+        response = self.client.post(reverse('checkout:start'), {'shipping_address': other.pk, 'same_as_shipping': True, 'shipping_rate_rule': f'rule:{self.shipping_rule.pk}', 'confirm_checkout': '1'})
+
+        self.assertContains(response, 'Shipping quotes changed')
+        self.assertContains(response, 'Get shipping rates')
+        self.assertNotContains(response, 'name="confirm_checkout"')
+        self.assertFalse(Order.objects.exists())
+
     @patch('checkout.views.create_payment_session')
     def test_guest_checkout_creates_order_without_user(self, mock_create_payment_session):
         self.client.logout()

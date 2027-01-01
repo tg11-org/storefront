@@ -4,6 +4,7 @@ from django.urls import reverse
 
 from catalog.models import Product, ProductVariant, StorePage
 from connectors.models import ChannelAccount, ExternalListing
+from orders.models import Order
 
 
 class DashboardManagerTests(TestCase):
@@ -102,3 +103,18 @@ class DashboardManagerTests(TestCase):
         self.assertEqual(listing_response.status_code, 302)
         listing = ExternalListing.objects.get(external_listing_id='pop-listing-100')
         self.assertEqual(listing.provider, ChannelAccount.Provider.POPCUSTOMS)
+
+    def test_product_form_shows_every_field(self):
+        response = self.client.get(reverse('dashboard:product_create'))
+
+        for form in (response.context['product_form'], response.context['variant_form']):
+            for field in form:
+                self.assertContains(response, f'name="{field.html_name}"', count=1)
+
+    def test_fulfillment_status_is_sent_once(self):
+        # A submit button with the same name sent an empty status after the chosen one.
+        order = Order.objects.create(email='buyer@example.com')
+
+        response = self.client.get(reverse('dashboard:order_fulfill', args=[order.number]))
+
+        self.assertContains(response, 'name="fulfill-status"', count=1)

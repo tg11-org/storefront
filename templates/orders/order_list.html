@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Orders | {{ store_settings.name|default:"TG11 Shop" }}{% endblock %}
 {% block content %}
-<section class="section-header">
+<section class="page-head">
   <div>
     <p class="eyebrow">Orders</p>
     <h1>Your orders</h1>
@@ -9,12 +9,15 @@
 </section>
 <div class="stack-list">
   {% for order in object_list %}
-    <article class="stack-card">
+    <article class="stack-card card-head">
       <div>
         <h2><a href="{% url 'orders:detail' order.number %}">{{ order.number }}</a></h2>
-        <p>{{ order.get_status_display }}</p>
+        <p class="text-muted">{{ order.placed_at|date:"M j, Y" }}</p>
       </div>
-      <strong>${{ order.grand_total }}</strong>
+      <div class="order-state">
+        <span class="badge badge-{{ order.status }}">{{ order.get_status_display }}</span>
+        <strong>${{ order.grand_total }}</strong>
+      </div>
     </article>
   {% empty %}
     <p>You have not placed any orders yet.</p>

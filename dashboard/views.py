@@ -56,7 +56,7 @@ def storefront_manager(request):
         'paid_orders': Order.objects.filter(status=Order.Status.PAID).count(),
     }
     shortcuts = [
-        {'label': 'Manage Orders', 'url': reverse('dashboard:orders_manage'), 'description': 'Update fulfillment status, track shipments, and process refunds.'},
+        {'label': 'Manage Orders', 'url': reverse('dashboard:orders_manage'), 'description': 'Update fulfillment status, track shipments, and record refunds.'},
         {'label': 'Add product', 'url': reverse('dashboard:product_create'), 'description': 'Create a product with its first orderable variant.'},
         {'label': 'Manage products', 'url': reverse('admin:catalog_product_changelist'), 'description': 'Edit catalog items and mark featured products.'},
         {'label': 'Add page', 'url': reverse('dashboard:page_create'), 'description': 'Publish a page and link products to it.'},

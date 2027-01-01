@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Operations Dashboard | {{ store_settings.name|default:"TG11 Shop" }}{% endblock %}
 {% block content %}
-<section class="section-header">
+<section class="page-head">
   <div>
     <p class="eyebrow">Back office</p>
     <h1>Operations dashboard</h1>
@@ -22,15 +22,18 @@
 <div class="dashboard-grid">
   <section class="stack-card">
     <h2>Recent orders</h2>
+    <div class="stack-list">
     {% for order in recent_orders %}
       <article class="mini-card">
         <strong>{{ order.number }}</strong>
         <p>{{ order.get_status_display }} · {{ order.get_source_display }}</p>
       </article>
     {% endfor %}
+    </div>
   </section>
   <section class="stack-card">
     <h2>Recent sync jobs</h2>
+    <div class="stack-list">
     {% for job in recent_jobs %}
       <article class="mini-card">
         <strong>{{ job.provider }} / {{ job.action }}</strong>
@@ -39,6 +42,7 @@
     {% empty %}
       <p>No sync jobs yet.</p>
     {% endfor %}
+    </div>
   </section>
 </div>
 {% endblock %}

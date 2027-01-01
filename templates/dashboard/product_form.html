@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Add Product | {{ store_settings.name|default:"TG11 Shop" }}{% endblock %}
 {% block content %}
-<section class="section-header">
+<section class="page-head">
   <div>
     <p class="eyebrow">Catalog builder</p>
     <h1>Add product</h1>
@@ -10,68 +10,134 @@
   <a class="button" href="{% url 'dashboard:manage' %}">Back to dashboard</a>
 </section>
 
-<form method="post" enctype="multipart/form-data" class="dashboard-grid">
+<form method="post" enctype="multipart/form-data" class="card-stack">
   {% csrf_token %}
+  {% if product_form.errors or variant_form.errors %}<div class="flash error" role="alert">Please fix the highlighted fields below.</div>{% endif %}
   <section class="detail-card dashboard-form">
     <h2>Product</h2>
-    {% if product_form.non_field_errors %}<div class="error-list">{{ product_form.non_field_errors }}</div>{% endif %}
-    <div class="form-grid">
-      {% for field in product_form %}
-        {% if field.name != 'image_1' and field.name != 'image_2' and field.name != 'image_3' and field.name != 'image_4' and field.name != 'image_5' and field.name != 'image_6' and field.name != 'image_7' and field.name != 'image_8' and field.name != 'image_9' and field.name != 'image_10' and field.name != 'video_file_1' and field.name != 'video_thumbnail_1' and field.name != 'video_title_1' and field.name != 'video_file_2' and field.name != 'video_thumbnail_2' and field.name != 'video_title_2' %}
-          <label class="{% if field.field.widget.input_type == 'checkbox' %}checkbox-row{% else %}field-block{% endif %}">
-            {% if field.field.widget.input_type == 'checkbox' %}
-              {{ field }} <span>{{ field.label }}</span>
-            {% else %}
-              <span>{{ field.label }}</span>
-              {{ field }}
-            {% endif %}
-            {% if field.errors %}<span class="error-list">{{ field.errors }}</span>{% endif %}
-          </label>
-        {% endif %}
-      {% endfor %}
-    </div>
+    {{ product_form.non_field_errors }}
+    <fieldset class="form-section">
+      <legend>Details</legend>
+      <div class="form-grid">
+        {% include 'includes/field.html' with field=product_form.name %}
+        {% include 'includes/field.html' with field=product_form.slug %}
+        {% include 'includes/field.html' with field=product_form.short_description wide=True %}
+        {% include 'includes/field.html' with field=product_form.description %}
+        {% include 'includes/field.html' with field=product_form.product_type %}
+        {% include 'includes/field.html' with field=product_form.default_source %}
+      </div>
+    </fieldset>
+    <fieldset class="form-section">
+      <legend>Custom requests</legend>
+      <div class="form-grid">
+        {% include 'includes/field.html' with field=product_form.allow_custom_requests wide=True %}
+        {% include 'includes/field.html' with field=product_form.custom_request_label %}
+        {% include 'includes/field.html' with field=product_form.custom_request_help_text %}
+      </div>
+    </fieldset>
+    <fieldset class="form-section">
+      <legend>Visibility</legend>
+      <div class="form-grid">
+        {% include 'includes/field.html' with field=product_form.is_active label='Active' %}
+        {% include 'includes/field.html' with field=product_form.is_featured label='Featured' %}
+      </div>
+    </fieldset>
   </section>
 
   <section class="detail-card dashboard-form">
     <h2>Default variant</h2>
-    {% if variant_form.non_field_errors %}<div class="error-list">{{ variant_form.non_field_errors }}</div>{% endif %}
-    <div class="form-grid">
-      {% for field in variant_form %}
-        <label class="{% if field.field.widget.input_type == 'checkbox' %}checkbox-row{% else %}field-block{% endif %}">
-          {% if field.field.widget.input_type == 'checkbox' %}
-            {{ field }} <span>{{ field.label }}</span>
-          {% else %}
-            <span>{{ field.label }}</span>
-            {{ field }}
-          {% endif %}
-          {% if field.errors %}<span class="error-list">{{ field.errors }}</span>{% endif %}
-        </label>
-      {% endfor %}
-    </div>
+    {{ variant_form.non_field_errors }}
+    <fieldset class="form-section">
+      <legend>Details</legend>
+      <div class="form-grid cols-3">
+        {% include 'includes/field.html' with field=variant_form.title %}
+        {% include 'includes/field.html' with field=variant_form.size_label %}
+        {% include 'includes/field.html' with field=variant_form.sku label='SKU' %}
+        {% include 'includes/field.html' with field=variant_form.sort_order %}
+        {% include 'includes/field.html' with field=variant_form.is_active label='Active' %}
+      </div>
+    </fieldset>
+    <fieldset class="form-section">
+      <legend>Price and stock</legend>
+      <div class="form-grid cols-3">
+        {% include 'includes/field.html' with field=variant_form.price %}
+        {% include 'includes/field.html' with field=variant_form.compare_at_price %}
+        {% include 'includes/field.html' with field=variant_form.stock_quantity %}
+        {% include 'includes/field.html' with field=variant_form.max_order_quantity %}
+      </div>
+    </fieldset>
+    <fieldset class="form-section">
+      <legend>Package and customs</legend>
+      <div class="form-grid cols-3">
+        {% include 'includes/field.html' with field=variant_form.weight_oz label='Weight (oz)' %}
+        {% include 'includes/field.html' with field=variant_form.length_in label='Length (in)' %}
+        {% include 'includes/field.html' with field=variant_form.width_in label='Width (in)' %}
+        {% include 'includes/field.html' with field=variant_form.height_in label='Height (in)' %}
+        {% include 'includes/field.html' with field=variant_form.origin_country %}
+        {% include 'includes/field.html' with field=variant_form.hs_code label='HS code' %}
+      </div>
+    </fieldset>
+    <fieldset class="form-section">
+      <legend>Garment size</legend>
+      <div class="form-grid cols-3">
+        {% include 'includes/field.html' with field=variant_form.chest_width_in label='Chest width (in)' %}
+        {% include 'includes/field.html' with field=variant_form.body_length_in label='Body length (in)' %}
+        {% include 'includes/field.html' with field=variant_form.sleeve_length_in label='Sleeve length (in)' %}
+      </div>
+    </fieldset>
+    <fieldset class="form-section">
+      <legend>Supplier prices</legend>
+      <div class="form-grid cols-3">
+        {% include 'includes/field.html' with field=variant_form.supplier_price %}
+        {% include 'includes/field.html' with field=variant_form.supplier_compare_at %}
+        {% include 'includes/field.html' with field=variant_form.supplier_sale_price %}
+        {% include 'includes/field.html' with field=variant_form.supplier_sale_start %}
+        {% include 'includes/field.html' with field=variant_form.supplier_sale_end %}
+      </div>
+    </fieldset>
   </section>
 
   <section class="detail-card dashboard-form">
-    <h2>Product media</h2>
-    <p class="text-muted">Upload up to 10 product images and 2 optional videos.</p>
-    <div class="form-grid">
-      {% for field in product_form %}
-        {% if field.name == 'image_1' or field.name == 'image_2' or field.name == 'image_3' or field.name == 'image_4' or field.name == 'image_5' or field.name == 'image_6' or field.name == 'image_7' or field.name == 'image_8' or field.name == 'image_9' or field.name == 'image_10' or field.name == 'video_file_1' or field.name == 'video_thumbnail_1' or field.name == 'video_title_1' or field.name == 'video_file_2' or field.name == 'video_thumbnail_2' or field.name == 'video_title_2' %}
-          <label class="field-block">
-            <span>{{ field.label }}</span>
-            {{ field }}
-            {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
-            {% if field.errors %}<span class="error-list">{{ field.errors }}</span>{% endif %}
-          </label>
-        {% endif %}
-      {% endfor %}
+    <div>
+      <h2>Product media</h2>
+      <p class="text-muted" style="margin: 0.35rem 0 0;">Upload up to 10 product images and 2 optional videos.</p>
     </div>
+    <fieldset class="form-section">
+      <legend>Images</legend>
+      <div class="form-grid cols-3">
+        {% include 'includes/field.html' with field=product_form.image_1 %}
+        {% include 'includes/field.html' with field=product_form.image_2 %}
+        {% include 'includes/field.html' with field=product_form.image_3 %}
+        {% include 'includes/field.html' with field=product_form.image_4 %}
+        {% include 'includes/field.html' with field=product_form.image_5 %}
+        {% include 'includes/field.html' with field=product_form.image_6 %}
+        {% include 'includes/field.html' with field=product_form.image_7 %}
+        {% include 'includes/field.html' with field=product_form.image_8 %}
+        {% include 'includes/field.html' with field=product_form.image_9 %}
+        {% include 'includes/field.html' with field=product_form.image_10 %}
+      </div>
+    </fieldset>
+    <fieldset class="form-section">
+      <legend>Video 1</legend>
+      <div class="form-grid cols-3">
+        {% include 'includes/field.html' with field=product_form.video_file_1 label='Video' %}
+        {% include 'includes/field.html' with field=product_form.video_thumbnail_1 label='Thumbnail' %}
+        {% include 'includes/field.html' with field=product_form.video_title_1 label='Title' %}
+      </div>
+    </fieldset>
+    <fieldset class="form-section">
+      <legend>Video 2</legend>
+      <div class="form-grid cols-3">
+        {% include 'includes/field.html' with field=product_form.video_file_2 label='Video' %}
+        {% include 'includes/field.html' with field=product_form.video_thumbnail_2 label='Thumbnail' %}
+        {% include 'includes/field.html' with field=product_form.video_title_2 label='Title' %}
+      </div>
+    </fieldset>
   </section>
 
-  <section class="detail-card form-action-dock">
-    <div class="cart-actions">
-      <button class="button primary" type="submit">Create product</button>
-      <a class="button" href="{% url 'dashboard:manage' %}">Cancel</a>
-    </div>
-  </section>
+  <div class="cart-actions form-action-dock">
+    <button class="button primary" type="submit">Create product</button>
+    <a class="button" href="{% url 'dashboard:manage' %}">Cancel</a>
+  </div>
 </form>
 {% endblock %}
