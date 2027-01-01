@@ -35,7 +35,7 @@
 
   <article class="detail-card">
     <h1>{{ object.name }}</h1>
-    <p class="lead">{{ object.short_description|default:object.description }}</p>
+    {% if object.short_description %}<p class="lead">{{ object.short_description }}</p>{% endif %}
     <div class="prose">{{ object.description|linebreaks }}</div>
   </article>
 
@@ -69,7 +69,7 @@
         <div class="form-group">
           <label for="quantity">Quantity</label>
           <div class="quantity-input-wrapper">
-            <input id="quantity" type="number" name="quantity" min="1" max="999" value="1" class="form-input quantity-input" onchange="validateQuantity()">
+            <input id="quantity" type="number" inputmode="numeric" name="quantity" min="1" max="999" value="1" class="form-input quantity-input" onchange="validateQuantity()">
             <span id="availability" class="availability-text"></span>
           </div>
         </div>
@@ -285,6 +285,83 @@
     .purchase-card {
       grid-column: 1;
       position: static;
+    }
+  }
+
+  /* Phones: swipe through the pictures, then name, price and options, then the description. */
+  @media (max-width: 720px) {
+    .detail-grid {
+      gap: 1rem;
+    }
+
+    .detail-card {
+      display: contents;
+    }
+
+    .detail-card > h1,
+    .detail-card > .lead {
+      margin: 0;
+    }
+
+    .detail-card > .prose {
+      order: 1;
+      width: 100%;
+      padding: 0.35rem 1.1rem;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+    }
+
+    .product-videos-gallery {
+      margin-bottom: 1rem;
+    }
+
+    .product-video-container {
+      margin-bottom: 0;
+    }
+
+    .product-images-gallery {
+      display: flex;
+      gap: 0.6rem;
+      margin: 0 -1rem;
+      padding: 0 1rem;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-padding: 0 1rem;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+
+    .product-images-gallery::-webkit-scrollbar {
+      display: none;
+    }
+
+    .product-image {
+      flex: 0 0 88%;
+      border-radius: 18px;
+      scroll-snap-align: start;
+    }
+
+    .product-image:only-child {
+      flex-basis: 100%;
+    }
+
+    .product-image img {
+      display: block;
+      object-fit: contain;
+    }
+
+    .form-group {
+      margin-bottom: 1rem;
+    }
+
+    .quantity-input {
+      flex: 0 0 6rem;
+      width: 6rem;
+    }
+
+    .availability-text {
+      white-space: normal;
     }
   }
 </style>

@@ -17,7 +17,7 @@
   <h2>Featured drops</h2>
   <a href="{% url 'catalog:product_list' %}">See all products</a>
 </section>
-<div class="card-grid">
+<div class="card-grid product-grid">
   {% for product in featured_products %}
     <article class="product-card">
       {% with first_image=product.images.first %}

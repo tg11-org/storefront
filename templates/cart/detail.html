@@ -32,7 +32,7 @@
           <div class="cart-actions">
             <form method="post" action="{% url 'cart:update_item' item.pk %}">
               {% csrf_token %}
-              <input type="number" name="quantity" min="0" max="{{ item.variant.effective_max_order_quantity }}" value="{{ item.quantity }}" aria-label="Quantity of {{ item.product.name }}">
+              <input type="number" inputmode="numeric" name="quantity" min="0" max="{{ item.variant.effective_max_order_quantity }}" value="{{ item.quantity }}" aria-label="Quantity of {{ item.product.name }}">
               <button class="button small" type="submit">Update</button>
             </form>
             <form method="post" action="{% url 'cart:remove_item' item.pk %}">
@@ -74,6 +74,10 @@
     {% if not totals.shipping_total %}<small>Shipping and any tax are worked out at checkout.</small>{% endif %}
     <a class="button primary block" href="{% url 'checkout:start' %}">Continue to checkout</a>
   </aside>
+</div>
+<div class="phone-bar">
+  <span>Total <strong>${{ totals.grand_total }}</strong></span>
+  <a class="button primary" href="{% url 'checkout:start' %}">Checkout</a>
 </div>
 {% else %}
   <section class="empty-state">

@@ -216,3 +216,16 @@ class CheckoutTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Paid')
+
+    def test_phone_menu_and_address_autofill_are_on_the_page(self):
+        response = self.client.get(reverse('checkout:start'))
+
+        self.assertContains(response, 'class="phone-menu"')
+        self.assertContains(response, 'autocomplete="shipping address-line1"')
+        self.assertContains(response, 'autocomplete="billing postal-code"')
+        self.assertContains(response, 'type="tel"')
+
+    def test_cart_has_a_phone_checkout_bar_only_with_items(self):
+        self.assertContains(self.client.get(reverse('cart:detail')), 'class="phone-bar"')
+        self.client.logout()
+        self.assertNotContains(self.client.get(reverse('cart:detail')), 'class="phone-bar"')
