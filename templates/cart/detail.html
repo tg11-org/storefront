@@ -1,176 +1,84 @@
 {% extends 'base.html' %}
 {% block title %}Your Cart | {{ store_settings.name|default:"TG11 Shop" }}{% endblock %}
 {% block content %}
-<section class="section-header">
+<section class="page-head">
   <div>
     <p class="eyebrow">Cart</p>
     <h1>Your cart</h1>
   </div>
-  {% if cart and cart.items.exists %}
-    <a class="button primary" href="{% url 'checkout:start' %}">Continue to checkout</a>
-  {% endif %}
 </section>
 {% if cart and cart.items.exists %}
-  <div class="stack-list">
+<div class="split">
+  <div class="card-stack">
     {% for item in cart.items.all %}
-      <article class="stack-card">
+      {% with first_image=item.product.images.first %}
+      <article class="stack-card cart-item{% if not first_image %} no-image{% endif %}">
+        {% if first_image %}
+          <a class="cart-thumb" href="{{ item.product.get_absolute_url }}"><img src="{{ first_image.image.url }}" alt="{{ first_image.alt_text|default:item.product.name }}"></a>
+        {% endif %}
         <div>
-          <h2>{{ item.product.name }}</h2>
-          <p>{{ item.variant.title }}</p>
-          
+          <h2><a href="{{ item.product.get_absolute_url }}">{{ item.product.name }}</a></h2>
+          <p>{{ item.variant.title }} · ${{ item.variant.price }} each</p>
           {% if item.quantity > item.variant.effective_max_order_quantity %}
-            <p class="warning-text">⚠️ Quantity exceeds allowed maximum ({{ item.variant.effective_max_order_quantity }} max per order)</p>
+            <p class="warning-text">Quantity exceeds allowed maximum ({{ item.variant.effective_max_order_quantity }} max per order)</p>
           {% elif item.quantity > item.variant.stock_quantity %}
-            <p class="warning-text">⚠️ Quantity exceeds available stock ({{ item.variant.stock_quantity }} available)</p>
+            <p class="warning-text">Quantity exceeds available stock ({{ item.variant.stock_quantity }} available)</p>
           {% else %}
-            <p class="text-muted"><small>{{ item.variant.stock_quantity }} in stock{% if item.variant.max_order_quantity %}, max {{ item.variant.max_order_quantity }} per order{% endif %}</small></p>
+            <p class="text-muted">{{ item.variant.stock_quantity }} in stock{% if item.variant.max_order_quantity %}, max {{ item.variant.max_order_quantity }} per order{% endif %}</p>
           {% endif %}
-          
           {% if item.custom_request %}
             <p><strong>Custom request:</strong> {{ item.custom_request }}</p>
           {% endif %}
-          <strong>${{ item.line_total }}</strong>
+          <div class="cart-actions">
+            <form method="post" action="{% url 'cart:update_item' item.pk %}">
+              {% csrf_token %}
+              <input type="number" name="quantity" min="0" max="{{ item.variant.effective_max_order_quantity }}" value="{{ item.quantity }}" aria-label="Quantity of {{ item.product.name }}">
+              <button class="button small" type="submit">Update</button>
+            </form>
+            <form method="post" action="{% url 'cart:remove_item' item.pk %}">
+              {% csrf_token %}
+              <button class="button ghost small" type="submit">Remove</button>
+            </form>
+          </div>
         </div>
-        <div class="cart-actions">
-          <form method="post" action="{% url 'cart:update_item' item.pk %}" class="quantity-form">
-            {% csrf_token %}
-            <div class="quantity-wrapper">
-              <input type="number" name="quantity" min="0" max="{{ item.variant.effective_max_order_quantity }}" value="{{ item.quantity }}" class="quantity-input">
-              <button class="button" type="submit">Update</button>
-            </div>
-          </form>
-          <form method="post" action="{% url 'cart:remove_item' item.pk %}">
-            {% csrf_token %}
-            <button class="button ghost" type="submit">Remove</button>
-          </form>
-        </div>
+        <strong class="cart-price">${{ item.line_total }}</strong>
       </article>
+      {% endwith %}
     {% endfor %}
   </div>
-  <section class="summary-card">
-    <form method="post" action="{% url 'cart:apply_coupon' %}" class="coupon-form">
+
+  <aside class="summary-card">
+    <h2>Summary</h2>
+    <form method="post" action="{% url 'cart:apply_coupon' %}">
       {% csrf_token %}
       <label for="coupon_code">Coupon</label>
-      <div class="quantity-wrapper">
-        <input id="coupon_code" name="coupon_code" value="{{ cart.applied_coupon_code }}" class="quantity-input" placeholder="Code">
+      <div class="inline-field">
+        <input id="coupon_code" name="coupon_code" value="{{ cart.applied_coupon_code }}" placeholder="Code">
         <button class="button" type="submit">Apply</button>
       </div>
     </form>
     {% if cart.applied_coupon_code %}
       <form method="post" action="{% url 'cart:remove_coupon' %}">
         {% csrf_token %}
-        <button class="button ghost" type="submit">Remove coupon</button>
+        <button class="button ghost small" type="submit">Remove coupon</button>
       </form>
     {% endif %}
-    <p>Subtotal</p>
-    <h2>${{ totals.subtotal }}</h2>
+    <div class="summary-line"><span>Subtotal</span><strong>${{ totals.subtotal }}</strong></div>
     {% if totals.discount_total %}
-      <p>Discount: -${{ totals.discount_total }}</p>
+      <div class="summary-line"><span>Discount</span><strong>-${{ totals.discount_total }}</strong></div>
     {% endif %}
     {% if totals.shipping_total %}
-      <p>Estimated shipping: ${{ totals.shipping_total }}</p>
+      <div class="summary-line"><span>Estimated shipping</span><strong>${{ totals.shipping_total }}</strong></div>
     {% endif %}
-    <p><strong>Total: ${{ totals.grand_total }}</strong></p>
-  </section>
+    <div class="summary-line total"><span>Total</span><strong>${{ totals.grand_total }}</strong></div>
+    {% if not totals.shipping_total %}<small>Shipping and any tax are worked out at checkout.</small>{% endif %}
+    <a class="button primary block" href="{% url 'checkout:start' %}">Continue to checkout</a>
+  </aside>
+</div>
 {% else %}
   <section class="empty-state">
     <h2>Your cart is empty.</h2>
     <a class="button primary" href="{% url 'catalog:product_list' %}">Start shopping</a>
   </section>
 {% endif %}
-
-<style>
-  .stack-list {
-    display: grid;
-    gap: 1.5rem;
-    margin-bottom: 2rem;
-  }
-
-  .stack-card {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 2rem;
-  }
-
-  .stack-card h2 {
-    margin: 0 0 0.5rem 0;
-  }
-
-  .stack-card p {
-    margin: 0.25rem 0;
-  }
-
-  .text-muted {
-    color: var(--muted);
-    font-size: 0.875rem;
-  }
-
-  .warning-text {
-    color: var(--warning);
-    font-weight: 600;
-    font-size: 0.875rem;
-  }
-
-  .cart-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    min-width: 250px;
-  }
-
-  .quantity-form {
-    display: contents;
-  }
-
-  .quantity-wrapper {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0.5rem;
-  }
-
-  .quantity-input {
-    padding: 0.5rem;
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    font-size: 1rem;
-  }
-
-  .summary-card { text-align: right; }
-
-  .coupon-form {
-    display: grid;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
-    text-align: left;
-  }
-
-  .summary-card p {
-    margin-bottom: 0.5rem;
-  }
-
-  .summary-card h2 {
-    margin: 0;
-    font-size: 1.75rem;
-  }
-
-  .empty-state {
-    padding: 3rem;
-    text-align: center;
-  }
-
-  @media (max-width: 768px) {
-    .stack-card {
-      grid-template-columns: 1fr;
-    }
-
-    .quantity-wrapper {
-      grid-template-columns: 1fr 1fr;
-    }
-
-    .cart-actions {
-      flex-direction: row;
-      min-width: auto;
-    }
-  }
-</style>
 {% endblock %}

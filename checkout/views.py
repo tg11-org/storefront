@@ -101,7 +101,11 @@ class CheckoutView(FormView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['cart'] = self.cart
-        context['totals'] = kwargs.get('totals') or self._safe_cart_totals()
+        totals = kwargs.get('totals') or self._safe_cart_totals()
+        context['totals'] = totals
+        context['shipping_is_free'] = bool(totals.shipping_quote) and not totals.shipping_total
+        context.setdefault('foxpay_available', foxpay.is_enabled())
+        context.setdefault('paypal_available', paypal.is_enabled())
         return context
 
     def _safe_cart_totals(self, shipping_address: dict | None = None, shipping_quote_id: str | None = None, shipping_quotes=None):
@@ -183,20 +187,24 @@ class CheckoutView(FormView):
             return self._form_invalid_with_quote_preview(form)
         return redirect(session.url, permanent=False)
 
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context.setdefault('foxpay_available', foxpay.is_enabled())
-        context.setdefault('paypal_available', paypal.is_enabled())
-        return context
-
     def _form_invalid_with_quote_preview(self, form):
         quote_preview = self.request.session.get('checkout_quote_preview') or {}
-        quotes = [shipping_quote_from_snapshot(quote) for quote in quote_preview.get('quotes', [])]
-        context = self.get_context_data(form=form)
-        if quote_preview.get('quotes'):
-            context['shipping_quotes'] = quotes
-            context['quote_preview_ready'] = True
-            context['shipping_signature'] = quote_preview.get('signature', '')
+        shipping_address = self._resolve_shipping_address(form, save_new=False).as_dict()
+        if not quote_preview.get('quotes') or quote_preview.get('signature') != self._cart_address_signature(shipping_address):
+            # The saved quotes are for another cart or address, so ask for new ones.
+            return self.render_to_response(self.get_context_data(form=form))
+        quotes = [shipping_quote_from_snapshot(quote) for quote in quote_preview['quotes']]
+        context = self.get_context_data(
+            form=form,
+            totals=self._safe_cart_totals(
+                shipping_address=shipping_address,
+                shipping_quote_id=self.request.POST.get('shipping_rate_rule'),
+                shipping_quotes=quotes,
+            ),
+        )
+        context['shipping_quotes'] = quotes
+        context['quote_preview_ready'] = True
+        context['shipping_signature'] = quote_preview['signature']
         return self.render_to_response(context)
 
     def _cart_address_signature(self, shipping_address: dict) -> str:

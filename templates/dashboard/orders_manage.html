@@ -2,11 +2,11 @@
 {% block title %}Manage Orders | {{ store_settings.name|default:"TG11 Shop" }}{% endblock %}
 
 {% block content %}
-<section class="section-header">
+<section class="page-head">
   <div>
     <p class="eyebrow">Order Fulfillment</p>
     <h1>Manage Orders</h1>
-    <p class="lead">Update fulfillment status, process refunds, and track shipments.</p>
+    <p class="lead">Update fulfillment status, record refunds, and track shipments.</p>
   </div>
 </section>
 
@@ -17,138 +17,105 @@
   <article class="metric-card"><span>Delivered</span><strong>{{ stats.delivered }}</strong></article>
 </div>
 
-<section class="card card-form">
-  <h2>Filter Orders</h2>
-  <form method="get" class="filter-form">
-    <div class="form-row">
-      <div class="form-group">
-        <label for="id_search">Search</label>
-        {{ filter_form.search }}
-      </div>
-      <div class="form-group">
-        <label for="id_status">Status</label>
-        {{ filter_form.status }}
-      </div>
-      <div class="form-group">
-        <label for="id_fulfillment_status">Fulfillment Status</label>
-        {{ filter_form.fulfillment_status }}
-      </div>
-      <div class="form-group">
-        <label for="id_source">Source</label>
-        {{ filter_form.source }}
-      </div>
+<div class="card-stack">
+<section class="stack-card">
+  <h2>Filter orders</h2>
+  <form method="get">
+    <div class="form-grid">
+      {% include 'includes/field.html' with field=filter_form.search label='Search' %}
+      {% include 'includes/field.html' with field=filter_form.status label='Status' %}
+      {% include 'includes/field.html' with field=filter_form.fulfillment_status label='Fulfillment status' %}
+      {% include 'includes/field.html' with field=filter_form.source label='Source' %}
     </div>
-    <button type="submit" class="button primary">Filter</button>
+    <div class="form-actions"><button type="submit" class="button primary">Filter</button></div>
   </form>
 </section>
 
-<section class="card">
+<section class="stack-card">
   <h2>Orders</h2>
-  
   {% if orders %}
-    <div class="orders-table-wrapper">
-      <table class="orders-table">
+    <div class="table-wrap">
+      <table class="data-table">
         <thead>
           <tr>
-            <th><input type="checkbox" id="select-all" class="select-all-checkbox"></th>
-            <th>Order #</th>
+            <th><input type="checkbox" id="select-all" aria-label="Select all orders"></th>
+            <th>Order</th>
             <th>Customer</th>
-            <th>Total</th>
+            <th class="num">Total</th>
             <th>Status</th>
-            <th>Fulfillment</th>
-            <th>Source</th>
-            <th>Date</th>
-            <th>Email Status</th>
+            <th>Emails</th>
             <th>Actions</th>
           </tr>
         </thead>
         <tbody>
           {% for order in orders %}
+            {% with latest_update=order.fulfillment_updates.first %}
             <tr>
-              <td><input type="checkbox" class="order-checkbox" value="{{ order.id }}" data-order-number="{{ order.number }}"></td>
-              <td><strong>{{ order.number }}</strong></td>
+              <td><input type="checkbox" class="order-checkbox" value="{{ order.id }}" data-order-number="{{ order.number }}" aria-label="Select {{ order.number }}"></td>
+              <td class="nowrap"><strong>{{ order.number }}</strong><small>{{ order.placed_at|date:"M d, Y" }} · {{ order.get_source_display }}</small></td>
               <td>{{ order.email }}</td>
-              <td>${{ order.grand_total }}</td>
+              <td class="num">${{ order.grand_total }}</td>
               <td>
-                <span class="badge badge-{{ order.get_status_display|lower }}">
-                  {{ order.get_status_display }}
-                </span>
-              </td>
-              <td>
-                <span class="badge badge-{{ order.get_fulfillment_status_display|lower }}">
-                  {{ order.get_fulfillment_status_display }}
-                </span>
-              </td>
-              <td>{{ order.get_source_display }}</td>
-              <td>{{ order.placed_at|date:"M d, Y" }}</td>
-              <td>
-                <div class="email-status">
-                  {% if order.confirmation_email_sent_at %}
-                    <span class="status-chip status-sent">Confirmation: Sent</span>
-                  {% else %}
-                    <span class="status-chip status-pending">Confirmation: Pending</span>
-                  {% endif %}
-                  {% with latest_update=order.fulfillment_updates.first %}
-                    {% if latest_update %}
-                      {% if latest_update.email_sent %}
-                        <span class="status-chip status-sent">Fulfillment: Sent ({{ latest_update.get_status_display }})</span>
-                      {% else %}
-                        <span class="status-chip status-pending">Fulfillment: Pending ({{ latest_update.get_status_display }})</span>
-                      {% endif %}
-                    {% else %}
-                      <span class="status-chip status-na">Fulfillment: N/A</span>
-                    {% endif %}
-                  {% endwith %}
+                <div class="badge-row">
+                  <span class="badge badge-{{ order.status }}">{{ order.get_status_display }}</span>
+                  <span class="badge badge-{{ order.fulfillment_status }}">{{ order.get_fulfillment_status_display }}</span>
                 </div>
               </td>
               <td>
-                <div class="row-actions">
-                  <a href="{% url 'dashboard:order_fulfill' order.number %}" class="button small">Manage</a>
+                Confirmation: {% if order.confirmation_email_sent_at %}sent{% else %}pending{% endif %}
+                <small>{% if latest_update %}{{ latest_update.get_status_display }} update: {% if latest_update.email_sent %}sent{% else %}pending{% endif %}{% else %}No fulfillment updates{% endif %}</small>
+              </td>
+              <td>
+                <div class="inline-actions">
+                  <a href="{% url 'dashboard:order_fulfill' order.number %}" class="button small primary">Manage</a>
                   <form method="post" action="{% url 'dashboard:resend_order_confirmation' order.number %}">
                     {% csrf_token %}
-                    <button type="submit" class="button small secondary-action">Resend confirmation</button>
+                    <button type="submit" class="button small">Resend confirmation</button>
                   </form>
-                  {% with latest_update=order.fulfillment_updates.first %}
-                    {% if latest_update %}
-                      <form method="post" action="{% url 'dashboard:resend_fulfillment_email' latest_update.id %}">
-                        {% csrf_token %}
-                        <button type="submit" class="button small secondary-action">Resend fulfillment</button>
-                      </form>
-                    {% endif %}
-                  {% endwith %}
+                  {% if latest_update %}
+                    <form method="post" action="{% url 'dashboard:resend_fulfillment_email' latest_update.id %}">
+                      {% csrf_token %}
+                      <button type="submit" class="button small">Resend fulfillment</button>
+                    </form>
+                  {% endif %}
                 </div>
               </td>
             </tr>
+            {% endwith %}
           {% endfor %}
         </tbody>
       </table>
     </div>
+  {% else %}
+    <p class="text-muted">No orders found matching your criteria.</p>
+  {% endif %}
+</section>
 
-    <section class="card card-form">
-      <h3>Bulk Actions</h3>
-      <form method="post" action="{% url 'dashboard:orders_bulk_action' %}" class="bulk-action-form">
-        {% csrf_token %}
-        <div class="form-row">
-          <div class="form-group">
-            <label for="id_action">Action</label>
-            <select name="action" id="id_action" class="form-select">
-              <option value="">Select action</option>
-              <option value="mark_queued">Mark as Queued</option>
-              <option value="mark_in_progress">Mark as In Progress</option>
-              <option value="mark_shipped">Mark as Shipped</option>
-              <option value="mark_delivered">Mark as Delivered</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="id_notes">Notes (optional)</label>
-            <input type="text" name="notes" id="id_notes" class="form-input" placeholder="e.g., 'Shipped via FedEx'">
-          </div>
+{% if orders %}
+  <section class="stack-card">
+    <h2>Bulk actions</h2>
+    <form method="post" action="{% url 'dashboard:orders_bulk_action' %}">
+      {% csrf_token %}
+      <div class="form-grid">
+        <div class="field">
+          <label for="id_action">Action</label>
+          <select name="action" id="id_action">
+            <option value="">Select action</option>
+            <option value="mark_queued">Mark as Queued</option>
+            <option value="mark_in_progress">Mark as In Progress</option>
+            <option value="mark_shipped">Mark as Shipped</option>
+            <option value="mark_delivered">Mark as Delivered</option>
+          </select>
         </div>
-        <input type="hidden" name="order_ids" id="order_ids" value="">
-        <button type="submit" class="button primary" id="bulk-action-btn" disabled>Apply to Selected</button>
-      </form>
-    </section>
-
+        <div class="field">
+          <label for="id_notes">Notes (optional)</label>
+          <input type="text" name="notes" id="id_notes" placeholder="e.g., 'Shipped via FedEx'">
+        </div>
+      </div>
+      <input type="hidden" name="order_ids" id="order_ids" value="">
+      <div class="form-actions"><button type="submit" class="button primary" id="bulk-action-btn" disabled>Apply to selected</button></div>
+    </form>
+  </section>
     <script>
       document.addEventListener('DOMContentLoaded', function() {
         const selectAllCheckbox = document.getElementById('select-all');
@@ -178,162 +145,6 @@
         updateBulkActionState();
       });
     </script>
-  {% else %}
-    <p>No orders found matching your criteria.</p>
-  {% endif %}
-</section>
-
-<style>
-  .filter-form {
-    display: grid;
-    gap: 1rem;
-  }
-
-  .form-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 1rem;
-  }
-
-  .form-group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-
-  .form-group label {
-    font-weight: 500;
-    font-size: 0.875rem;
-    color: var(--ink);
-  }
-
-  .form-select,
-  .form-input {
-    padding: 0.5rem;
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    font-size: 1rem;
-    background-color: var(--surface);
-    color: var(--ink);
-  }
-
-  .form-select:focus,
-  .form-input:focus {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-  }
-
-  .orders-table-wrapper {
-    overflow-x: auto;
-    margin-bottom: 2rem;
-  }
-
-  .orders-table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-
-  .orders-table th,
-  .orders-table td {
-    padding: 1rem;
-    text-align: left;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .orders-table th {
-    background-color: var(--bg-strong);
-    color: var(--muted);
-    font-weight: 600;
-    font-size: 0.875rem;
-  }
-
-  .orders-table tbody tr:hover {
-    background-color: var(--surface-alt);
-  }
-
-  .badge {
-    display: inline-block;
-    padding: 0.25rem 0.75rem;
-    border-radius: 999px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-  }
-
-  /* Payment status badges */
-  .badge-paid       { background-color: #14532d; color: #bbf7d0; }
-  .badge-failed     { background-color: #7f1d1d; color: #fecaca; }
-  .badge-cancelled  { background-color: #3f3f46; color: #d4d4d8; }
-  .badge-draft,
-  .badge-pending-payment { background-color: #44403c; color: #d6d3d1; }
-
-  /* Fulfillment status badges */
-  .badge-unsubmitted { background-color: #1e3a5f; color: #bfdbfe; }
-  .badge-queued     { background-color: #78350f; color: #fde68a; }
-  .badge-in-progress { background-color: #1e3a8a; color: #bfdbfe; }
-  .badge-shipped    { background-color: #312e81; color: #c7d2fe; }
-  .badge-delivered  { background-color: #14532d; color: #bbf7d0; }
-  .badge-cancelled  { background-color: #3f3f46; color: #d4d4d8; }
-
-  .bulk-action-form {
-    display: grid;
-    gap: 1rem;
-  }
-
-  .email-status {
-    display: grid;
-    gap: 0.375rem;
-  }
-
-  .status-chip {
-    display: inline-block;
-    width: fit-content;
-    padding: 0.2rem 0.5rem;
-    border-radius: 999px;
-    font-size: 0.72rem;
-    font-weight: 600;
-  }
-
-  .status-sent {
-    background: #14532d;
-    color: #bbf7d0;
-  }
-
-  .status-pending {
-    background: #78350f;
-    color: #fde68a;
-  }
-
-  .status-na {
-    background: #334155;
-    color: #cbd5e1;
-  }
-
-  .row-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-  }
-
-  .row-actions form {
-    margin: 0;
-  }
-
-  .button.small {
-    padding: 0.375rem 0.75rem;
-    font-size: 0.875rem;
-  }
-
-  .button.small.secondary-action {
-    background: var(--surface-alt);
-    border: 1px solid var(--line);
-    color: var(--ink);
-  }
-
-  input[type="checkbox"] {
-    cursor: pointer;
-    accent-color: var(--accent);
-  }
-</style>
+{% endif %}
+</div>
 {% endblock %}

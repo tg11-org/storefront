@@ -358,7 +358,7 @@ class StoreSettings(models.Model):
     support_email = models.EmailField(default='support@shop.tg11.org')
     footer_text = models.CharField(
         max_length=255,
-        default='Payments run through Stripe Checkout. Fulfillment jobs queue after payment.',
+        default='Pay securely with Stripe, Fox Pay or PayPal. Orders are sent for fulfillment after payment.',
     )
     logo = models.ImageField(upload_to='store/branding/', blank=True)
     favicon = models.ImageField(upload_to='store/branding/', blank=True)

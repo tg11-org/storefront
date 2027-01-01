@@ -20,3 +20,12 @@ class AddressForm(forms.ModelForm):
             'phone_number',
             'is_default',
         ]
+        labels = {
+            'company_name': 'Company (optional)',
+            'line1': 'Address',
+            'line2': 'Apartment, suite, etc. (optional)',
+            'state': 'State / Province / Region',
+            'phone_number': 'Phone (optional)',
+            'is_default': 'Make this my default address',
+        }
+        help_texts = {'country': 'Two-letter code, such as US or CA.'}

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Connector Overview | {{ store_settings.name|default:"TG11 Shop" }}{% endblock %}
 {% block content %}
-<section class="section-header">
+<section class="page-head">
   <div>
     <p class="eyebrow">Connectors</p>
     <h1>Marketplace connector overview</h1>
@@ -10,6 +10,7 @@
 <div class="dashboard-grid">
   <section class="stack-card">
     <h2>Channel accounts</h2>
+    <div class="stack-list">
     {% for account in accounts %}
       <article class="mini-card">
         <strong>{{ account.name }}</strong>
@@ -18,9 +19,11 @@
     {% empty %}
       <p>No channel accounts configured yet.</p>
     {% endfor %}
+    </div>
   </section>
   <section class="stack-card">
     <h2>Recent sync jobs</h2>
+    <div class="stack-list">
     {% for job in jobs %}
       <article class="mini-card">
         <strong>{{ job.action }}</strong>
@@ -29,6 +32,7 @@
     {% empty %}
       <p>No jobs have been queued yet.</p>
     {% endfor %}
+    </div>
   </section>
 </div>
 {% endblock %}

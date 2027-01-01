@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}{{ title }} | {{ store_settings.name|default:"TG11 Shop" }}{% endblock %}
 {% block content %}
-<section class="section-header">
+<section class="page-head">
   <div>
     <p class="eyebrow">{{ eyebrow }}</p>
     <h1>{{ title }}</h1>
@@ -14,20 +14,9 @@
   {% csrf_token %}
   {% if form.non_field_errors %}<div class="error-list">{{ form.non_field_errors }}</div>{% endif %}
   <div class="form-grid">
-    {% for field in form %}
-      <label class="{% if field.field.widget.input_type == 'checkbox' %}checkbox-row{% else %}field-block{% endif %}">
-        {% if field.field.widget.input_type == 'checkbox' %}
-          {{ field }} <span>{{ field.label }}</span>
-        {% else %}
-          <span>{{ field.label }}</span>
-          {{ field }}
-        {% endif %}
-        {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
-        {% if field.errors %}<span class="error-list">{{ field.errors }}</span>{% endif %}
-      </label>
-    {% endfor %}
+    {% for field in form %}{% include 'includes/field.html' %}{% endfor %}
   </div>
-  <div class="cart-actions form-action-dock">
+  <div class="form-actions">
     <button class="button primary" type="submit">{{ submit_label }}</button>
     <a class="button" href="{% url 'dashboard:manage' %}">Cancel</a>
   </div>
