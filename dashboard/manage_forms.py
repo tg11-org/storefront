@@ -339,8 +339,13 @@ class SaleForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['promotion_type'].choices = DISCOUNT_TYPES
-        self.fields['value'].required = False
+        # A type this form does not offer would be saved as the first one in the list.
+        self.discount_locked = bool(self.instance.pk) and self.instance.promotion_type not in dict(DISCOUNT_TYPES)
+        if self.discount_locked:
+            del self.fields['promotion_type'], self.fields['value']
+        else:
+            self.fields['promotion_type'].choices = DISCOUNT_TYPES
+            self.fields['value'].required = False
         scopes = list(self.instance.scopes.all()) if self.instance.pk else []
         scope = scopes[0] if len(scopes) == 1 else None
         kinds = {
@@ -359,7 +364,8 @@ class SaleForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        validate_discount(self, cleaned)
+        if not self.discount_locked:
+            validate_discount(self, cleaned)
         validate_dates(self, cleaned)
         choice = cleaned.get('applies_to')
         if choice in (self.PRODUCTS, self.PAGES) and not cleaned.get(choice):

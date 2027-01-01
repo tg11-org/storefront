@@ -287,3 +287,13 @@ class ManagePageTests(TestCase):
         sale.refresh_from_db()
         self.assertFalse(sale.active)
         self.assertContains(self.client.get(reverse('dashboard:discounts')), 'Off')
+
+    def test_sale_type_this_page_cannot_show_is_kept(self):
+        sale = Promotion.objects.create(name='Old sale', promotion_type=Promotion.PromotionType.SALE_PRICE, value='150.00')
+        url = reverse('dashboard:sale_edit', args=[sale.pk])
+        self.assertContains(self.client.get(url), 'full admin')
+        self.assertRedirects(self.client.post(url, self.form_data(url, name='Renamed', applies_to='everything')), reverse('dashboard:discounts'))
+        # Even if a browser sends the fields anyway.
+        self.client.post(url, self.form_data(url, promotion_type='percent_off', value='5', applies_to='everything'))
+        sale.refresh_from_db()
+        self.assertEqual((sale.name, sale.promotion_type, sale.value), ('Renamed', Promotion.PromotionType.SALE_PRICE, 150))

@@ -13,7 +13,7 @@
   {% csrf_token %}
   {% if form.errors %}<div class="flash error" role="alert">Nothing was saved yet. Please fix the highlighted fields below.</div>{% endif %}
   {{ form.non_field_errors }}
-  {% if form.discount_locked %}<p class="flash">This coupon's discount is shared or has several parts, so change the discount itself in the <a href="{% url 'admin:pricing_coupon_change' form.instance.pk %}">full admin</a>.</p>{% endif %}
+  {% if form.discount_locked %}<p class="flash">{% if noun == 'coupon' %}This coupon's discount is shared, has several parts, or is a type this page cannot show, so change the discount itself in the <a href="{% url 'admin:pricing_coupon_change' form.instance.pk %}">full admin</a>.{% else %}This sale uses a discount type this page cannot show, so change the discount itself in the <a href="{% url 'admin:pricing_promotion_change' form.instance.pk %}">full admin</a>.{% endif %}</p>{% endif %}
   {% if form.scope_locked %}<p class="flash">This sale is limited in a way this page cannot show, so change which carts get it in the <a href="{% url 'admin:pricing_promotion_change' form.instance.pk %}">full admin</a>.</p>{% endif %}
   <div class="form-grid">
     {% if noun == 'coupon' %}
