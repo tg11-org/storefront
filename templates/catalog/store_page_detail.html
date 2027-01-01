@@ -21,12 +21,12 @@
 {% if object.body %}
   <article class="detail-card prose">{{ object.body|linebreaks }}</article>
 {% endif %}
-{% if object.products.exists %}
+{% if products %}
   <section class="section-header">
     <h2>Linked products</h2>
   </section>
   <div class="card-grid product-grid">
-    {% for product in object.products.all %}
+    {% for product in products %}
       <article class="product-card">
         {% with first_image=product.images.first %}
           {% if first_image %}

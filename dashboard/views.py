@@ -56,15 +56,14 @@ def storefront_manager(request):
         'paid_orders': Order.objects.filter(status=Order.Status.PAID).count(),
     }
     shortcuts = [
-        {'label': 'Manage Orders', 'url': reverse('dashboard:orders_manage'), 'description': 'Update fulfillment status, track shipments, and record refunds.'},
+        {'label': 'Orders', 'url': reverse('dashboard:orders_manage'), 'description': 'Update fulfillment status, track shipments, and record refunds.'},
+        {'label': 'Products', 'url': reverse('dashboard:products'), 'description': 'Change prices, stock, sizes and pictures, or hide a product.'},
         {'label': 'Add product', 'url': reverse('dashboard:product_create'), 'description': 'Create a product with its first orderable variant.'},
-        {'label': 'Manage products', 'url': reverse('admin:catalog_product_changelist'), 'description': 'Edit catalog items and mark featured products.'},
+        {'label': 'Pages', 'url': reverse('dashboard:pages'), 'description': 'Edit, publish or hide store pages.'},
         {'label': 'Add page', 'url': reverse('dashboard:page_create'), 'description': 'Publish a page and link products to it.'},
-        {'label': 'Manage pages', 'url': reverse('admin:catalog_storepage_changelist'), 'description': 'Publish landing pages, product collections, and info pages.'},
-        {'label': 'Store settings', 'url': reverse('admin:catalog_storesettings_changelist'), 'description': 'Edit brand, MOTD, support email, footer, social image, currency, and order prefix.'},
-        {'label': 'Promotions', 'url': reverse('admin:pricing_promotion_changelist'), 'description': 'Create sales, discounts, and free shipping rules.'},
-        {'label': 'Coupons', 'url': reverse('admin:pricing_coupon_changelist'), 'description': 'Manage coupon codes, limits, and stacking behavior.'},
-        {'label': 'Shipping rates', 'url': reverse('admin:pricing_shippingraterule_changelist'), 'description': 'Configure domestic, international, and fallback shipping rates.'},
+        {'label': 'Coupons and sales', 'url': reverse('dashboard:discounts'), 'description': 'Create discounts and turn them on or off.'},
+        {'label': 'Store settings', 'url': reverse('dashboard:store_settings'), 'description': 'Shop name, banner message, footer, and free shipping.'},
+        {'label': 'Shipping rates', 'url': reverse('admin:pricing_shippingraterule_changelist'), 'description': 'Domestic, international, and fallback rates. Opens the full admin.'},
         {'label': 'Add channel', 'url': reverse('dashboard:channel_create'), 'description': 'Connect an Etsy or PopCustoms account profile.'},
         {'label': 'Link listing', 'url': reverse('dashboard:listing_create'), 'description': 'Map local products and variants to vendor listing IDs.'},
     ]

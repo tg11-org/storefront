@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }} | {{ store_settings.name|default:"TG11 Shop" }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">{% if new %}New {{ noun }}{% else %}Edit {{ noun }}{% endif %}</p>
+    <h1>{{ title }}</h1>
+    {% if noun == 'sale' %}<p class="lead">A sale applies by itself to every cart that fits. Shoppers do not need a code.</p>{% endif %}
+  </div>
+  <a class="button" href="{% url 'dashboard:discounts' %}">All coupons and sales</a>
+</section>
+<form method="post" class="detail-card dashboard-form">
+  {% csrf_token %}
+  {% if form.errors %}<div class="flash error" role="alert">Nothing was saved yet. Please fix the highlighted fields below.</div>{% endif %}
+  {{ form.non_field_errors }}
+  {% if form.discount_locked %}<p class="flash">This coupon's discount is shared or has several parts, so change the discount itself in the <a href="{% url 'admin:pricing_coupon_change' form.instance.pk %}">full admin</a>.</p>{% endif %}
+  {% if form.scope_locked %}<p class="flash">This sale is limited in a way this page cannot show, so change which carts get it in the <a href="{% url 'admin:pricing_promotion_change' form.instance.pk %}">full admin</a>.</p>{% endif %}
+  <div class="form-grid">
+    {% if noun == 'coupon' %}
+      {% include 'includes/field.html' with field=form.code wide=True %}
+    {% else %}
+      {% include 'includes/field.html' with field=form.name wide=True %}
+    {% endif %}
+    {% if form.promotion_type %}
+      {% include 'includes/field.html' with field=form.promotion_type %}
+      {% include 'includes/field.html' with field=form.value %}
+    {% endif %}
+    {% if form.applies_to %}
+      {% include 'includes/field.html' with field=form.applies_to wide=True %}
+      <div class="wide" data-applies="products">{% include 'includes/field.html' with field=form.products %}</div>
+      <div class="wide" data-applies="pages">{% include 'includes/field.html' with field=form.pages %}</div>
+    {% endif %}
+    {% include 'includes/field.html' with field=form.min_subtotal wide=True %}
+    {% if noun == 'coupon' %}
+      {% include 'includes/field.html' with field=form.max_total_uses %}
+      {% include 'includes/field.html' with field=form.max_uses_per_customer %}
+      {% include 'includes/field.html' with field=form.first_order_only wide=True %}
+    {% endif %}
+    {% include 'includes/field.html' with field=form.starts_at %}
+    {% include 'includes/field.html' with field=form.ends_at %}
+    {% if form.combinable %}{% include 'includes/field.html' with field=form.combinable wide=True %}{% endif %}
+    {% include 'includes/field.html' with field=form.active wide=True %}
+  </div>
+  <p class="form-help">Times are in the {{ zone }} time zone.</p>
+  <div class="form-actions">
+    <button class="button primary" type="submit">Save {{ noun }}</button>
+    <a class="button" href="{% url 'dashboard:discounts' %}">Cancel</a>
+  </div>
+</form>
+<script>
+  (function () {
+    var choice = document.getElementById('id_applies_to');
+    if (!choice) { return; }
+    function update() {
+      document.querySelectorAll('[data-applies]').forEach(function (part) {
+        part.hidden = part.dataset.applies !== choice.value;
+      });
+    }
+    choice.addEventListener('change', update);
+    update();
+  })();
+</script>
+{% endblock %}

@@ -94,6 +94,8 @@ class ProductDetailView(DetailView):
         product = cast(Product, self.get_object())
         store = _store_settings()
 
+        context['variants'] = [variant for variant in product.variants.all() if variant.is_active]
+
         raw_description = product.short_description or strip_tags(product.description)
         description = Truncator(raw_description).chars(180)
 
@@ -126,6 +128,8 @@ class StorePageDetailView(DetailView):
         context = super().get_context_data(**kwargs)
         page = cast(StorePage, self.get_object())
         store = _store_settings()
+
+        context['products'] = page.products.filter(is_active=True).prefetch_related('variants', 'images')
 
         description_source = page.summary or strip_tags(page.body)
         description = Truncator(description_source).chars(180)

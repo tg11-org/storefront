@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}{{ page.title }} | Edit page | {{ store_settings.name|default:"TG11 Shop" }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Edit page</p>
+    <h1>{{ page.title }}</h1>
+  </div>
+  <div class="cart-actions">
+    {% if page.is_published %}<a class="button" href="{{ page.get_absolute_url }}">View in shop</a>{% endif %}
+    <a class="button" href="{% url 'dashboard:pages' %}">All pages</a>
+  </div>
+</section>
+<form method="post" enctype="multipart/form-data" class="detail-card dashboard-form">
+  {% csrf_token %}
+  {% if form.errors %}<div class="flash error" role="alert">Nothing was saved yet. Please fix the highlighted fields below.</div>{% endif %}
+  {{ form.non_field_errors }}
+  <div class="form-grid">
+    {% include 'includes/field.html' with field=form.is_published wide=True %}
+    {% include 'includes/field.html' with field=form.title %}
+    {% include 'includes/field.html' with field=form.slug %}
+    {% include 'includes/field.html' with field=form.summary wide=True %}
+    {% include 'includes/field.html' with field=form.body %}
+    {% if page.hero_image %}<img class="current-image field wide" src="{{ page.hero_image.url }}" alt="Current top picture">{% endif %}
+    {% include 'includes/field.html' with field=form.hero_image wide=True %}
+    {% if form.remove_image %}{% include 'includes/field.html' with field=form.remove_image wide=True %}{% endif %}
+    {% include 'includes/field.html' with field=form.products %}
+    {% include 'includes/field.html' with field=form.sort_order %}
+  </div>
+  <div class="form-actions">
+    <button class="button primary" type="submit">Save page</button>
+    <a class="button" href="{% url 'dashboard:pages' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

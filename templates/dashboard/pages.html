@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}Pages | Dashboard | {{ store_settings.name|default:"TG11 Shop" }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Dashboard</p>
+    <h1>Store pages</h1>
+  </div>
+  <div class="cart-actions">
+    <a class="button primary" href="{% url 'dashboard:page_create' %}">Add page</a>
+    <a class="button" href="{% url 'dashboard:manage' %}">Back to dashboard</a>
+  </div>
+</section>
+<div class="stack-list">
+  {% for page in pages %}
+    <article class="stack-card manage-row no-image">
+      <div>
+        <h2><a href="{% url 'dashboard:page_edit' page.pk %}">{{ page.title }}</a></h2>
+        <p class="text-muted">{{ page.products.all|length }} product{{ page.products.all|length|pluralize }} · changed {{ page.updated_at|date:"M j, Y" }}</p>
+        <div class="badge-row">{% if page.is_published %}<span class="badge badge-paid">In the shop</span>{% else %}<span class="badge">Hidden</span>{% endif %}</div>
+      </div>
+      <div class="manage-actions">
+        <a class="button small primary" href="{% url 'dashboard:page_edit' page.pk %}" aria-label="Edit {{ page.title }}">Edit</a>
+        {% if page.is_published %}<a class="button small" href="{{ page.get_absolute_url }}" aria-label="View {{ page.title }}">View</a>{% endif %}
+        {% include 'dashboard/toggle_button.html' with kind='page' pk=page.pk name=page.title on=page.is_published on_label='Show' off_label='Hide' %}
+      </div>
+    </article>
+  {% empty %}
+    <p class="text-muted">No pages yet.</p>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}Store settings | {{ store_settings.name|default:"TG11 Shop" }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Dashboard</p>
+    <h1>Store settings</h1>
+    <p class="lead">Changes show in the shop as soon as you save.</p>
+  </div>
+  <a class="button" href="{% url 'dashboard:manage' %}">Back to dashboard</a>
+</section>
+<form method="post" enctype="multipart/form-data" class="detail-card dashboard-form">
+  {% csrf_token %}
+  {% if form.errors %}<div class="flash error" role="alert">Nothing was saved yet. Please fix the highlighted fields below.</div>{% endif %}
+  {{ form.non_field_errors }}
+  <div class="form-grid">
+    {% include 'includes/field.html' with field=form.name %}
+    {% include 'includes/field.html' with field=form.support_email %}
+    {% include 'includes/field.html' with field=form.tagline wide=True %}
+    {% include 'includes/field.html' with field=form.motd wide=True %}
+    {% include 'includes/field.html' with field=form.footer_text wide=True %}
+    {% include 'includes/field.html' with field=form.free_shipping_threshold wide=True %}
+    {% include 'includes/field.html' with field=form.order_prefix wide=True %}
+    {% if store_settings.social_image %}<img class="current-image field wide" src="{{ store_settings.social_image.url }}" alt="Current link preview picture">{% endif %}
+    {% include 'includes/field.html' with field=form.social_image wide=True %}
+    {% if form.remove_image %}{% include 'includes/field.html' with field=form.remove_image wide=True %}{% endif %}
+  </div>
+  <div class="form-actions"><button class="button primary" type="submit">Save settings</button></div>
+</form>
+{% endblock %}

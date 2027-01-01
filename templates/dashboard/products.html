@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block title %}Products | {{ store_settings.name|default:"TG11 Shop" }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Dashboard</p>
+    <h1>Products</h1>
+  </div>
+  <div class="cart-actions">
+    <a class="button primary" href="{% url 'dashboard:product_create' %}">Add product</a>
+    <a class="button" href="{% url 'dashboard:manage' %}">Back to dashboard</a>
+  </div>
+</section>
+<form method="get" class="stack-card filter-bar">
+  <input type="search" name="search" value="{{ search }}" placeholder="Name or SKU" aria-label="Search products">
+  <select name="show" aria-label="Which products">
+    <option value="">All products</option>
+    <option value="active"{% if show == 'active' %} selected{% endif %}>In the shop</option>
+    <option value="hidden"{% if show == 'hidden' %} selected{% endif %}>Hidden</option>
+    <option value="featured"{% if show == 'featured' %} selected{% endif %}>Featured</option>
+  </select>
+  <button class="button" type="submit">Search</button>
+</form>
+<div class="stack-list">
+  {% for row in rows %}
+    {% with product=row.product %}
+    <article class="stack-card manage-row{% if not row.image %} no-image{% endif %}">
+      {% if row.image %}<a class="cart-thumb" href="{% url 'dashboard:product_edit' product.pk %}" tabindex="-1" aria-hidden="true"><img src="{{ row.image.image.url }}" alt="" loading="lazy"></a>{% endif %}
+      <div>
+        <h2><a href="{% url 'dashboard:product_edit' product.pk %}">{{ product.name }}</a></h2>
+        <p class="text-muted">{% if row.sizes %}${{ row.low }}{% if row.low != row.high %} to ${{ row.high }}{% endif %} · {{ row.sizes }} size{{ row.sizes|pluralize }}{% else %}No sizes available{% endif %} · {{ product.fulfillment_label }}</p>
+        {% if row.sold_out %}<p class="warning-text">Out of stock: {{ row.sold_out|join:", " }}</p>{% endif %}
+        <div class="badge-row">
+          {% if product.is_active %}<span class="badge badge-paid">In the shop</span>{% else %}<span class="badge">Hidden</span>{% endif %}
+          {% if product.is_featured %}<span class="badge">Featured</span>{% endif %}
+        </div>
+      </div>
+      <div class="manage-actions">
+        <a class="button small primary" href="{% url 'dashboard:product_edit' product.pk %}" aria-label="Edit {{ product.name }}">Edit</a>
+        {% if product.is_active %}<a class="button small" href="{{ product.get_absolute_url }}" aria-label="View {{ product.name }}">View</a>{% endif %}
+        {% include 'dashboard/toggle_button.html' with kind='product' pk=product.pk name=product.name on=product.is_active on_label='Show' off_label='Hide' %}
+      </div>
+    </article>
+    {% endwith %}
+  {% empty %}
+    <p class="text-muted">No products match.</p>
+  {% endfor %}
+</div>
+{% if page.paginator.num_pages > 1 %}
+  <nav class="cart-actions pager" aria-label="Product list pages">
+    {% if page.has_previous %}<a class="button" href="?page={{ page.previous_page_number }}&amp;search={{ search|urlencode }}&amp;show={{ show|urlencode }}">Previous</a>{% endif %}
+    <span class="text-muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="button" href="?page={{ page.next_page_number }}&amp;search={{ search|urlencode }}&amp;show={{ show|urlencode }}">Next</a>{% endif %}
+  </nav>
+{% endif %}
+{% endblock %}
