@@ -79,8 +79,18 @@ class CheckoutForm(forms.Form):
         address_qs = user.addresses.all() if getattr(user, 'is_authenticated', False) else Address.objects.none()
         self.fields['shipping_address'].queryset = address_qs
         self.fields['billing_address'].queryset = address_qs
-        self.fields['country'].widget.attrs.update({'autocomplete': 'country'})
-        self.fields['billing_country'].widget.attrs.update({'autocomplete': 'country'})
+        # Lets phones fill in the address from saved contacts.
+        autofill = {
+            'full_name': 'name', 'line1': 'address-line1', 'line2': 'address-line2', 'city': 'address-level2',
+            'state': 'address-level1', 'postal_code': 'postal-code', 'country': 'country',
+        }
+        for name, token in autofill.items():
+            self.fields[name].widget.attrs['autocomplete'] = f'shipping {token}'
+            self.fields[f'billing_{name}'].widget.attrs['autocomplete'] = f'billing {token}'
+        self.fields['company_name'].widget.attrs['autocomplete'] = 'shipping organization'
+        self.fields['phone_number'].widget = forms.TextInput(attrs={'type': 'tel', 'maxlength': 32, 'autocomplete': 'shipping tel'})
+        self.fields['email'].widget.attrs['autocomplete'] = 'email'
+        self.fields['coupon_code'].widget.attrs.update({'autocomplete': 'off', 'autocapitalize': 'characters'})
         if not getattr(user, 'is_authenticated', False):
             self.fields['email'].required = True
 

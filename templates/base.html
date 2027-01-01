@@ -32,7 +32,7 @@
       document.documentElement.setAttribute('data-theme', theme);
     })();
   </script>
-  <link rel="stylesheet" href="{% static 'css/site.css' %}?v=20270101">
+  <link rel="stylesheet" href="{% static 'css/site.css' %}?v=20270101b">
   {% block extra_head %}{% endblock %}
 </head>
 <body>
@@ -41,27 +41,25 @@
       <div class="brand-row">
         <a class="brand-mark" href="{% url 'catalog:home' %}">{{ store_settings.name|default:"TG11 Shop" }}</a>
         <div class="nav-actions">
-          <nav class="site-nav">
-            <a href="{% url 'catalog:product_list' %}">Products</a>
-            <a href="{% url 'catalog:page_list' %}">Pages</a>
-            <a href="{% url 'cart:detail' %}">Cart{% if site_cart %} ({{ site_cart.item_count }}){% endif %}</a>
-            {% if request.user.is_authenticated %}
-              <a href="{% url 'accounts:dashboard' %}">Account</a>
-              <a href="{% url 'orders:list' %}">Orders</a>
-              {% if request.user.is_superuser %}
-                <a href="{% url 'dashboard:manage' %}">Dashboard</a>
-              {% endif %}
-              <a href="{% url 'account_logout' %}">Log out</a>
-            {% else %}
-              <a href="{% url 'account_login' %}">Log in</a>
-              <a href="{% url 'account_signup' %}">Sign up</a>
-            {% endif %}
+          <nav class="site-nav" aria-label="Main">
+            {% include 'includes/nav_links.html' %}
           </nav>
-          <button id="theme-toggle" type="button" class="button ghost theme-toggle" aria-label="Toggle color theme">Theme: light</button>
+          <button type="button" class="button ghost theme-toggle" aria-label="Toggle color theme">Theme: light</button>
+        </div>
+        {# Phones get a cart link and a menu that opens without JavaScript. #}
+        <div class="phone-actions">
+          <a class="button small" href="{% url 'cart:detail' %}">Cart{% if site_cart %} ({{ site_cart.item_count }}){% endif %}</a>
+          <details class="phone-menu">
+            <summary class="button small">Menu</summary>
+            <nav aria-label="Main">
+              {% include 'includes/nav_links.html' %}
+              <button type="button" class="button ghost theme-toggle" aria-label="Toggle color theme">Theme: light</button>
+            </nav>
+          </details>
         </div>
       </div>
-      <div class="hero-ribbon">{{ store_settings.motd|default:"Secure checkout with Stripe, Fox Pay or PayPal." }}</div>
     </header>
+    <div class="hero-ribbon">{{ store_settings.motd|default:"Secure checkout with Stripe, Fox Pay or PayPal." }}</div>
 
     {% if messages %}
       <section class="flash-stack">
@@ -93,10 +91,8 @@
   <script>
     (function () {
       var root = document.documentElement;
-      var toggle = document.getElementById('theme-toggle');
-      if (!toggle) {
-        return;
-      }
+      var toggles = document.querySelectorAll('.theme-toggle');
+      var menu = document.querySelector('.phone-menu');
 
       function getTheme() {
         return root.getAttribute('data-theme') || 'light';
@@ -104,8 +100,10 @@
 
       function setTheme(theme) {
         root.setAttribute('data-theme', theme);
-        toggle.textContent = 'Theme: ' + theme;
-        toggle.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
+        toggles.forEach(function (toggle) {
+          toggle.textContent = 'Theme: ' + theme;
+          toggle.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
+        });
         try {
           localStorage.setItem('theme', theme);
         } catch (e) {
@@ -115,8 +113,23 @@
 
       setTheme(getTheme());
 
-      toggle.addEventListener('click', function () {
-        setTheme(getTheme() === 'dark' ? 'light' : 'dark');
+      toggles.forEach(function (toggle) {
+        toggle.addEventListener('click', function () {
+          setTheme(getTheme() === 'dark' ? 'light' : 'dark');
+        });
+      });
+
+      // Close the phone menu on a tap outside it or on Escape.
+      document.addEventListener('click', function (event) {
+        if (!menu.contains(event.target)) {
+          menu.open = false;
+        }
+      });
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && menu.open) {
+          menu.open = false;
+          menu.querySelector('summary').focus();
+        }
       });
     })();
   </script>

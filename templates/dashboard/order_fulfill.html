@@ -49,7 +49,7 @@
   <section class="stack-card">
     <h2>Items</h2>
     <div class="table-wrap">
-      <table class="data-table">
+      <table class="data-table phone-cards">
         <thead>
           <tr><th>Product</th><th>SKU</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th></tr>
         </thead>
@@ -57,10 +57,10 @@
           {% for item in order.items.all %}
             <tr>
               <td><strong>{{ item.title }}</strong>{% if item.custom_request %}<small>{{ item.custom_request }}</small>{% endif %}</td>
-              <td>{{ item.sku }}</td>
-              <td class="num">{{ item.quantity }}</td>
-              <td class="num">${{ item.unit_price }}</td>
-              <td class="num">${{ item.line_total }}</td>
+              <td data-label="SKU">{{ item.sku }}</td>
+              <td class="num" data-label="Qty">{{ item.quantity }}</td>
+              <td class="num" data-label="Price">${{ item.unit_price }}</td>
+              <td class="num" data-label="Total">${{ item.line_total }}</td>
             </tr>
           {% endfor %}
         </tbody>

@@ -21,10 +21,10 @@
 <section class="stack-card">
   <h2>Filter orders</h2>
   <form method="get">
-    <div class="form-grid">
+    <div class="form-grid phone-pairs">
       {% include 'includes/field.html' with field=filter_form.search label='Search' %}
       {% include 'includes/field.html' with field=filter_form.status label='Status' %}
-      {% include 'includes/field.html' with field=filter_form.fulfillment_status label='Fulfillment status' %}
+      {% include 'includes/field.html' with field=filter_form.fulfillment_status label='Fulfillment' %}
       {% include 'includes/field.html' with field=filter_form.source label='Source' %}
     </div>
     <div class="form-actions"><button type="submit" class="button primary">Filter</button></div>
@@ -35,10 +35,10 @@
   <h2>Orders</h2>
   {% if orders %}
     <div class="table-wrap">
-      <table class="data-table">
+      <table class="data-table phone-cards order-table">
         <thead>
           <tr>
-            <th><input type="checkbox" id="select-all" aria-label="Select all orders"></th>
+            <th><label class="select-all"><input type="checkbox" id="select-all" aria-label="Select all orders"> <span class="phone-only">Select all</span></label></th>
             <th>Order</th>
             <th>Customer</th>
             <th class="num">Total</th>
@@ -53,15 +53,15 @@
             <tr>
               <td><input type="checkbox" class="order-checkbox" value="{{ order.id }}" data-order-number="{{ order.number }}" aria-label="Select {{ order.number }}"></td>
               <td class="nowrap"><strong>{{ order.number }}</strong><small>{{ order.placed_at|date:"M d, Y" }} · {{ order.get_source_display }}</small></td>
-              <td>{{ order.email }}</td>
-              <td class="num">${{ order.grand_total }}</td>
-              <td>
+              <td data-label="Customer">{{ order.email }}</td>
+              <td class="num" data-label="Total">${{ order.grand_total }}</td>
+              <td data-label="Status">
                 <div class="badge-row">
                   <span class="badge badge-{{ order.status }}">{{ order.get_status_display }}</span>
                   <span class="badge badge-{{ order.fulfillment_status }}">{{ order.get_fulfillment_status_display }}</span>
                 </div>
               </td>
-              <td>
+              <td data-label="Emails">
                 Confirmation: {% if order.confirmation_email_sent_at %}sent{% else %}pending{% endif %}
                 <small>{% if latest_update %}{{ latest_update.get_status_display }} update: {% if latest_update.email_sent %}sent{% else %}pending{% endif %}{% else %}No fulfillment updates{% endif %}</small>
               </td>

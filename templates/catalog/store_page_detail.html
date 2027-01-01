@@ -25,7 +25,7 @@
   <section class="section-header">
     <h2>Linked products</h2>
   </section>
-  <div class="card-grid">
+  <div class="card-grid product-grid">
     {% for product in object.products.all %}
       <article class="product-card">
         {% with first_image=product.images.first %}
