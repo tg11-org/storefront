@@ -105,15 +105,22 @@ def queue_external_fulfillment_for_order(order: Order) -> list[SyncJob]:
 
 
 def process_fulfillment_job(job: SyncJob) -> SyncJob:
-    job.status = SyncJob.Status.RUNNING
-    job.started_at = timezone.now()
-    job.save(update_fields=['status', 'started_at'])
+    # Claim the job in one step, so two runs at once cannot order the same thing twice.
+    started_at = timezone.now()
+    claimed = SyncJob.objects.filter(pk=job.pk, status=SyncJob.Status.PENDING).update(
+        status=SyncJob.Status.RUNNING, started_at=started_at,
+    )
+    job.refresh_from_db()
+    if not claimed:
+        return job
 
     try:
         channel_account = ChannelAccount.objects.filter(provider=job.provider, is_active=True, sync_enabled=True).first()
         if not channel_account:
             raise ValueError('No active channel account is configured for this provider.')
         order = Order.objects.get(number=job.target_id)
+        if order.status != Order.Status.PAID:
+            raise ValueError(f'Not sent: the order is {order.get_status_display().lower()}, not paid.')
         connector = get_connector(channel_account)
         result = connector.submit_order(order, job.payload.get('items', []))
     except Exception as exc:

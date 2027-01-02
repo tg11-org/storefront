@@ -1,10 +1,22 @@
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
+import json
+import time
+
 import requests
 from django.conf import settings
 from django.utils import timezone
 
 from .base import BaseConnector
+
+CHECK_SKU = 'TG11-CHECK-NOT-A-REAL-SKU'
+
+
+class PopCustomsError(Exception):
+    """PopCustoms refused an order, or did not clearly accept it."""
 
 
 class PopCustomsConnector(BaseConnector):
@@ -15,7 +27,9 @@ class PopCustomsConnector(BaseConnector):
 
     @property
     def orders_endpoint(self) -> str:
-        return self._config_value('orders_endpoint', 'POPCUSTOMS_ORDERS_ENDPOINT')
+        endpoint = self._config_value('orders_endpoint', 'POPCUSTOMS_ORDERS_ENDPOINT')
+        # Our example settings used to leave out /api/v1.
+        return endpoint.replace('://i.popcustoms.com/stores/', '://i.popcustoms.com/api/v1/stores/')
 
     @property
     def listings_endpoint(self) -> str:
@@ -215,40 +229,107 @@ class PopCustomsConnector(BaseConnector):
             listing.variant.save(update_fields=['stock_quantity', 'last_sync_at'])
         return {'status': 'inventory_synced', 'provider': self.provider, 'listing_id': listing.external_listing_id, 'response': result}
 
+    def _order_headers(self, body: bytes) -> dict[str, str]:
+        digest = hmac.new(self.api_key.strip().encode('utf-8'), body.strip(), hashlib.sha256).digest()
+        return {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'x-topic': 'orders/paid',
+            'x-hmac-sha256': base64.b64encode(digest).decode('ascii'),
+        }
+
+    def _order_payload(self, order, items: list[dict]) -> dict:
+        address = order.shipping_address or {}
+        country = str(address.get('country') or '').strip().upper()
+        street = ', '.join(
+            part for part in (str(address.get(key) or '').strip() for key in ('line1', 'line2', 'company_name')) if part
+        )
+        problems = []
+        if not items:
+            problems.append('no items')
+        if not address.get('full_name'):
+            problems.append('no recipient name')
+        if not address.get('line1'):
+            problems.append('no street address')
+        if len(country) != 2:
+            problems.append('no two-letter country code')
+        for item in items:
+            title = item.get('title') or 'item'
+            if not item.get('sku'):
+                problems.append(f'{title} has no SKU')
+            if str(item.get('custom_request') or '').strip():
+                problems.append(f'{title} has a custom request, which PopCustoms orders cannot carry')
+        if problems:
+            raise ValueError(f'Not sent to PopCustoms: {"; ".join(problems)}.')
+
+        shipping_address = {
+            'name': address['full_name'],
+            'address': street,
+            'city': address.get('city', ''),
+            'state': address.get('state', ''),
+            'zip_code': address.get('postal_code', ''),
+            'country_code': country,
+            'phone_number': address.get('phone_number', ''),
+            'email': order.email,
+        }
+        return {
+            'order_number': order.number,
+            'line_items': [{'sku': item['sku'], 'quantity': int(item.get('quantity', 1))} for item in items],
+            'shipping_method': 'express' if (order.shipping_method or '').strip().lower() == 'express' else 'standard',
+            'shipping_address': {key: value for key, value in shipping_address.items() if value},
+        }
+
+    def _post_order(self, payload: dict) -> tuple[int, str, dict]:
+        """Send one signed order. Returns the real status code, the message and the reply.
+
+        PopCustoms reports some failures inside an HTTP 200 reply, so the code in the body wins.
+        """
+        # Sign the exact bytes that are sent.
+        body = json.dumps(payload).encode('utf-8')
+        try:
+            # A redirect would turn this into a GET that looks like a success.
+            response = requests.post(
+                self.orders_endpoint, data=body, headers=self._order_headers(body), timeout=30, allow_redirects=False,
+            )
+        except requests.RequestException as exc:
+            raise PopCustomsError(
+                f'No answer from PopCustoms ({type(exc).__name__}). The order may still have arrived: '
+                'check PopCustoms before sending it again.'
+            ) from exc
+        try:
+            reply = response.json()
+        except ValueError:
+            reply = None
+        if not isinstance(reply, dict):
+            return response.status_code, 'The reply was not in the documented format.', {}
+        code = response.status_code
+        if 200 <= code < 300 and reply.get('code') not in (None, ''):
+            try:
+                code = int(reply['code'])
+            except (TypeError, ValueError):
+                code = 0
+        return code, str(reply.get('message') or ''), reply
+
     def submit_order(self, order, items: list[dict]) -> dict:
         self.validate_order_configuration()
-        payload = {
-            'order': {
-                'number': order.number,
-                'email': order.email,
-                'total': str(order.grand_total),
-                'currency': settings.STRIPE_CURRENCY,
-                'shipping_address': order.shipping_address,
-                'billing_address': order.billing_address,
-                'notes': order.notes,
-            },
-            'line_items': [
-                {
-                    'sku': item.get('sku', ''),
-                    'name': item.get('title', ''),
-                    'quantity': item.get('quantity', 1),
-                    'unit_price': item.get('unit_price', ''),
-                    'external_listing_id': item.get('external_listing_id', ''),
-                    'external_product_id': item.get('external_product_id', ''),
-                    'external_variant_id': item.get('external_variant_id', ''),
-                    'custom_request': item.get('custom_request', ''),
-                }
-                for item in items
-            ],
-            'metadata': {
-                'source': 'tg11-shop',
-                'stripe_payment_intent_id': order.stripe_payment_intent_id,
-            },
-        }
-        response = requests.post(self.orders_endpoint, json=payload, headers=self._headers(), timeout=30)
-        response.raise_for_status()
-        try:
-            response_payload = response.json()
-        except ValueError:
-            response_payload = {'raw': response.text}
-        return {'status': 'submitted', 'provider': self.provider, 'response': response_payload}
+        code, message, reply = self._post_order(self._order_payload(order, items))
+        # Success is documented as {"data": []}, with no order id.
+        if not 200 <= code < 300 or 'data' not in reply:
+            raise PopCustomsError(f'PopCustoms did not confirm the order ({code}): {message or "no reason given"}')
+        return {'status': 'submitted', 'provider': self.provider, 'response': reply}
+
+    def check_connection(self) -> tuple[bool, str]:
+        """Send an order for a SKU that does not exist, which PopCustoms should refuse."""
+        self.validate_order_configuration()
+        code, message, _ = self._post_order({
+            'order_number': f'CONNECTION-CHECK-{int(time.time())}',
+            'line_items': [{'sku': CHECK_SKU, 'quantity': 1}],
+            'shipping_address': {'name': 'Connection check', 'address': 'Do not ship', 'country_code': 'US'},
+        })
+        if code == 422 and CHECK_SKU in message and 'not found' in message.lower():
+            return True, 'PopCustoms accepted the signature and refused the made-up SKU, as expected.'
+        if code == 401:
+            return False, f'PopCustoms refused the sign-in ({message}). The API key is wrong, or a login token is needed too.'
+        if 200 <= code < 300:
+            return False, 'PopCustoms accepted the check as an order. Look for CONNECTION-CHECK in PopCustoms and cancel it.'
+        return False, f'Unexpected answer ({code}): {message}'
