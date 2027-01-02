@@ -1,5 +1,13 @@
+import base64
+import hashlib
+import hmac
+import json
+from io import StringIO
 from unittest.mock import Mock, patch
 
+import requests
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import override_settings
 from django.test import TestCase
 
@@ -8,8 +16,8 @@ from orders.models import Order, OrderItem
 
 from .models import ChannelAccount, ExternalListing, SyncJob
 from .etsy import EtsyConnector
-from .popcustoms import PopCustomsConnector
-from .services import import_channel_listings, process_pending_fulfillment_jobs, queue_external_fulfillment_for_order
+from .popcustoms import CHECK_SKU, PopCustomsConnector, PopCustomsError
+from .services import import_channel_listings, process_fulfillment_job, process_pending_fulfillment_jobs, queue_external_fulfillment_for_order
 
 
 class ExternalFulfillmentQueueTests(TestCase):
@@ -47,53 +55,137 @@ class ExternalFulfillmentQueueTests(TestCase):
         order.refresh_from_db()
         self.assertEqual(order.fulfillment_status, Order.FulfillmentStatus.QUEUED)
 
-    @override_settings(
-        POPCUSTOMS_API_KEY='test-pop-key',
-        POPCUSTOMS_ORDERS_ENDPOINT='https://i.popcustoms.test/stores/27713/webhooks/orders?platform=General',
-        POPCUSTOMS_API_HEADER='X-API-Key',
-        STRIPE_CURRENCY='usd',
-    )
-    @patch('connectors.popcustoms.requests.post')
-    def test_popcustoms_connector_posts_order_to_configured_endpoint(self, mock_post):
-        channel = ChannelAccount.objects.create(provider=ChannelAccount.Provider.POPCUSTOMS, name='PopCustoms', account_identifier='TG11')
-        order = Order.objects.create(email='buyer@example.com', status=Order.Status.PAID, grand_total='24.00', shipping_address={'line1': '123 Market St'})
-        mock_response = Mock()
-        mock_response.json.return_value = {'id': 'pop-order-1'}
-        mock_response.raise_for_status.return_value = None
-        mock_post.return_value = mock_response
 
-        result = PopCustomsConnector(channel).submit_order(order, [{'sku': 'MUG-001', 'title': 'Mug', 'quantity': 1, 'unit_price': '24.00'}])
+@override_settings(
+    POPCUSTOMS_API_KEY='test-pop-key',
+    POPCUSTOMS_ORDERS_ENDPOINT='https://i.popcustoms.com/stores/1/webhooks/orders?platform=General',
+)
+@patch('connectors.popcustoms.requests.post')
+class PopCustomsOrderTests(TestCase):
+    def setUp(self):
+        self.channel = ChannelAccount.objects.create(provider=ChannelAccount.Provider.POPCUSTOMS, name='PopCustoms', account_identifier='TG11')
+        self.order = Order.objects.create(
+            email='buyer@example.com',
+            status=Order.Status.PAID,
+            source=Order.Source.POPCUSTOMS,
+            grand_total='24.00',
+            shipping_method='Free shipping',
+            shipping_address={
+                'full_name': 'Ana Buyer', 'company_name': '', 'line1': '123 Market St', 'line2': 'Apt 4',
+                'city': 'Reno', 'state': 'NV', 'postal_code': '89501', 'country': 'us', 'phone_number': '',
+            },
+        )
+        self.product = Product.objects.create(name='Pop Mug', slug='pop-mug', default_source=Product.Source.POPCUSTOMS)
+        self.variant = ProductVariant.objects.create(product=self.product, title='Default', sku='MUG-001', price='24.00', stock_quantity=3, is_default=True)
+        self.item = OrderItem.objects.create(order=self.order, product=self.product, variant=self.variant, title='Pop Mug', sku='MUG-001', quantity=2, unit_price='12.00', source=Order.Source.POPCUSTOMS)
 
-        self.assertEqual(result['status'], 'submitted')
-        _, kwargs = mock_post.call_args
-        self.assertEqual(kwargs['headers']['X-API-Key'], 'test-pop-key')
-        self.assertEqual(kwargs['json']['order']['number'], order.number)
-        self.assertEqual(kwargs['json']['line_items'][0]['sku'], 'MUG-001')
+    def reply(self, body, status=200):
+        response = Mock(status_code=status)
+        response.json.return_value = body
+        return response
 
-    @override_settings(
-        POPCUSTOMS_API_KEY='test-pop-key',
-        POPCUSTOMS_ORDERS_ENDPOINT='https://i.popcustoms.test/stores/27713/webhooks/orders?platform=General',
-        POPCUSTOMS_API_HEADER='X-API-Key',
-    )
-    @patch('connectors.popcustoms.requests.post')
-    def test_process_pending_jobs_submits_popcustoms_order(self, mock_post):
-        product = Product.objects.create(name='Pop Mug', slug='pop-mug', default_source=Product.Source.POPCUSTOMS)
-        variant = ProductVariant.objects.create(product=product, title='Default', sku='MUG-001', price='24.00', stock_quantity=3, is_default=True)
-        ChannelAccount.objects.create(provider=ChannelAccount.Provider.POPCUSTOMS, name='PopCustoms', account_identifier='TG11')
-        order = Order.objects.create(email='buyer@example.com', status=Order.Status.PAID, source=Order.Source.POPCUSTOMS, grand_total='24.00')
-        OrderItem.objects.create(order=order, product=product, variant=variant, title=product.name, sku=variant.sku, quantity=1, unit_price='24.00', source=Order.Source.POPCUSTOMS)
-        queue_external_fulfillment_for_order(order)
-        mock_response = Mock()
-        mock_response.json.return_value = {'id': 'pop-order-1'}
-        mock_response.raise_for_status.return_value = None
-        mock_post.return_value = mock_response
+    def run_job(self):
+        queue_external_fulfillment_for_order(self.order)
+        job = process_pending_fulfillment_jobs(provider=ChannelAccount.Provider.POPCUSTOMS)[0]
+        self.order.refresh_from_db()
+        return job
 
-        jobs = process_pending_fulfillment_jobs(provider=ChannelAccount.Provider.POPCUSTOMS)
+    def test_order_matches_the_documented_request(self, mock_post):
+        mock_post.return_value = self.reply({'data': []})
 
-        self.assertEqual(len(jobs), 1)
-        self.assertEqual(jobs[0].status, SyncJob.Status.SUCCEEDED)
-        order.refresh_from_db()
-        self.assertEqual(order.sync_state, Order.SyncState.SYNCED)
+        job = self.run_job()
+
+        self.assertEqual(job.status, SyncJob.Status.SUCCEEDED, job.log)
+        self.assertEqual(self.order.sync_state, Order.SyncState.SYNCED)
+        args, kwargs = mock_post.call_args
+        self.assertEqual(args[0], 'https://i.popcustoms.com/api/v1/stores/1/webhooks/orders?platform=General')
+        self.assertEqual(json.loads(kwargs['data']), {
+            'order_number': self.order.number,
+            'line_items': [{'sku': 'MUG-001', 'quantity': 2}],
+            'shipping_method': 'standard',
+            'shipping_address': {
+                'name': 'Ana Buyer', 'address': '123 Market St, Apt 4', 'city': 'Reno', 'state': 'NV',
+                'zip_code': '89501', 'country_code': 'US', 'email': 'buyer@example.com',
+            },
+        })
+        expected = base64.b64encode(hmac.new(b'test-pop-key', kwargs['data'], hashlib.sha256).digest()).decode()
+        self.assertEqual(kwargs['headers']['x-hmac-sha256'], expected)
+        self.assertEqual(kwargs['headers']['x-topic'], 'orders/paid')
+        self.assertNotIn('test-pop-key', str(kwargs))
+
+    def test_failures_are_not_taken_for_success(self, mock_post):
+        replies = [
+            self.reply({'message': 'Authentication failed', 'data': [], 'code': 401}),
+            self.reply({'message': 'sku [MUG-001] not found.', 'data': [], 'code': 422}),
+            self.reply({'message': 'Nope', 'data': []}, status=422),
+            self.reply({'data': []}, status=302),
+            self.reply({}),
+            self.reply(['unexpected']),
+        ]
+        connector = PopCustomsConnector(self.channel)
+        for reply in replies:
+            mock_post.return_value = reply
+            with self.subTest(reply=reply.json()), self.assertRaises(PopCustomsError):
+                connector.submit_order(self.order, [{'sku': 'MUG-001', 'quantity': 1}])
+
+    def test_refused_order_is_marked_failed_with_the_reason(self, mock_post):
+        mock_post.return_value = self.reply({'message': 'sku [MUG-001] not found.', 'data': [], 'code': 422})
+
+        job = self.run_job()
+
+        self.assertEqual(job.status, SyncJob.Status.FAILED)
+        self.assertIn('sku [MUG-001] not found.', job.log)
+        self.assertEqual(self.order.sync_state, Order.SyncState.ERROR)
+
+    def test_no_answer_warns_that_the_order_may_have_arrived(self, mock_post):
+        mock_post.side_effect = requests.Timeout()
+
+        job = self.run_job()
+        process_pending_fulfillment_jobs()
+
+        self.assertEqual(job.status, SyncJob.Status.FAILED)
+        self.assertIn('check PopCustoms before sending it again', job.log)
+        mock_post.assert_called_once()
+
+    def test_incomplete_or_custom_orders_are_not_sent(self, mock_post):
+        connector = PopCustomsConnector(self.channel)
+        with self.assertRaisesMessage(ValueError, 'custom request'):
+            connector.submit_order(self.order, [{'sku': 'MUG-001', 'quantity': 1, 'custom_request': 'Gift wrap'}])
+        with self.assertRaisesMessage(ValueError, 'has no SKU'):
+            connector.submit_order(self.order, [{'sku': '', 'quantity': 1}])
+        self.order.shipping_address = {}
+        with self.assertRaisesMessage(ValueError, 'no street address'):
+            connector.submit_order(self.order, [{'sku': 'MUG-001', 'quantity': 1}])
+        mock_post.assert_not_called()
+
+    def test_order_cancelled_while_queued_is_not_sent(self, mock_post):
+        queue_external_fulfillment_for_order(self.order)
+        Order.objects.filter(pk=self.order.pk).update(status=Order.Status.CANCELLED)
+
+        job = process_pending_fulfillment_jobs()[0]
+
+        self.assertEqual(job.status, SyncJob.Status.FAILED)
+        mock_post.assert_not_called()
+
+    def test_job_already_taken_by_another_run_is_not_sent_again(self, mock_post):
+        job = queue_external_fulfillment_for_order(self.order)[0]
+        SyncJob.objects.filter(pk=job.pk).update(status=SyncJob.Status.RUNNING)
+
+        process_fulfillment_job(job)
+
+        mock_post.assert_not_called()
+
+    def test_connection_check(self, mock_post):
+        mock_post.return_value = self.reply({'message': f'sku [{CHECK_SKU}] not found.', 'data': [], 'code': 422})
+        out = StringIO()
+        call_command('check_popcustoms', stdout=out)
+        self.assertIn('as expected', out.getvalue())
+        self.assertEqual(json.loads(mock_post.call_args.kwargs['data'])['line_items'], [{'sku': CHECK_SKU, 'quantity': 1}])
+
+        for body in ({'message': 'Authentication failed', 'data': [], 'code': 401}, {'data': []}):
+            mock_post.return_value = self.reply(body)
+            with self.assertRaises(CommandError):
+                call_command('check_popcustoms', stdout=out)
 
 
 class EtsyConnectorTests(TestCase):

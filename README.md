@@ -362,7 +362,15 @@ Paid external orders create `SyncJob` records. Submit pending jobs manually with
 docker compose exec web python manage.py process_fulfillment_jobs --provider popcustoms
 ```
 
-PopCustoms channel setup can use `TG11` as the account identifier while the API key and order endpoint remain in `.env`.
+PopCustoms channel setup can use `TG11` as the account identifier while the API key and order endpoint remain in `.env`. Both come from the settings page of a POPStandard store in PopCustoms.
+
+Orders are matched by SKU, so each variant's SKU must be the PopCustoms one; listing links are not needed. PopCustoms sends back no order id or tracking, so tracking numbers are still added by hand. A failed job is never sent again on its own. If its log says PopCustoms gave no answer, look in PopCustoms first, because the order may have arrived.
+
+Check the key and address without ordering anything real (it sends an order for a SKU that does not exist, which PopCustoms should refuse):
+
+```bash
+docker compose exec web python manage.py check_popcustoms
+```
 
 To process queued fulfillment jobs automatically, install and start `deploy/systemd/storefront-fulfillment.timer`.
 
