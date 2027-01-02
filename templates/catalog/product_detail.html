@@ -43,13 +43,13 @@
     <h2 class="purchase-price">${{ object.display_price }}</h2>
     <p>{{ object.get_product_type_display }} product</p>
     
-    {% if object.variants.exists %}
+    {% if variants %}
       <form method="post" action="{% url 'cart:add' object.slug %}" class="product-form">
         {% csrf_token %}
         <div class="form-group">
           <label for="variant_id">Variant</label>
           <select id="variant_id" name="variant_id" class="form-select" onchange="updateAvailability()">
-            {% for variant in object.variants.all %}
+            {% for variant in variants %}
               <option value="{{ variant.id }}" data-stock="{{ variant.stock_quantity }}" data-order-cap="{{ variant.max_order_quantity|default:'' }}" data-size-label="{{ variant.display_size_label }}" data-chest="{{ variant.chest_width_in|default:'' }}" data-body-length="{{ variant.body_length_in|default:'' }}" data-sleeve-length="{{ variant.sleeve_length_in|default:'' }}">
                 {{ variant.display_size_label }} - ${{ variant.price }} 
                 {% if variant.stock_quantity > 0 %}

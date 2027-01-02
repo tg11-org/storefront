@@ -45,6 +45,21 @@ class PricingScopeTests(TestCase):
         self.assertEqual(totals.discount_total, Decimal('2.00'))
         self.assertEqual(totals.grand_total, Decimal('18.00'))
 
+    def test_coupon_promotion_needs_its_code(self):
+        coupon = Coupon.objects.create(code='SAVE10', min_subtotal='10.00')
+        coupon.promotions.add(self.promotion)
+
+        self.assertEqual(calculate_cart_totals(self.cart).discount_total, 0)
+        self.assertGreater(calculate_cart_totals(self.cart, coupon_code='SAVE10').discount_total, 0)
+
+        coupon.active = False
+        coupon.save()
+        self.assertEqual(calculate_cart_totals(self.cart).discount_total, 0)
+        self.assertEqual(calculate_cart_totals(self.cart, coupon_code='SAVE10').discount_total, 0)
+
+    def test_sale_without_a_coupon_applies_to_everyone(self):
+        self.assertGreater(calculate_cart_totals(self.cart).discount_total, 0)
+
     def test_rejected_coupon_is_reported(self):
         Coupon.objects.create(code='HIGH', min_subtotal='100.00')
 

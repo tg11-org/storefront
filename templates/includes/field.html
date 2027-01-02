@@ -1,6 +1,13 @@
 {% comment %}One form field. Optional: label, help, wide.{% endcomment %}
 {% with widget=field.field.widget %}
-{% if widget.input_type == 'checkbox' %}
+{% if widget.allow_multiple_selected and widget.input_type == 'checkbox' %}
+<fieldset class="field wide check-list">
+  <legend>{{ label|default:field.label }}</legend>
+  {% for option in field %}<label class="checkbox-row" for="{{ option.id_for_label }}">{{ option.tag }} <span>{{ option.choice_label }}</span></label>{% empty %}<p class="text-muted">None yet.</p>{% endfor %}
+  {% if help or field.help_text %}<small>{{ help|default:field.help_text }}</small>{% endif %}
+  {{ field.errors }}
+</fieldset>
+{% elif widget.input_type == 'checkbox' %}
 <div class="field field-check{% if wide %} wide{% endif %}">
   <label class="checkbox-row" for="{{ field.id_for_label }}">{{ field }} <span>{{ label|default:field.label }}</span></label>
 {% else %}
@@ -8,7 +15,9 @@
   <label for="{{ field.id_for_label }}">{{ label|default:field.label }}</label>
   {{ field }}
 {% endif %}
+{% if not widget.allow_multiple_selected or widget.input_type != 'checkbox' %}
   {% if help or field.help_text %}<small>{{ help|default:field.help_text }}</small>{% endif %}
   {{ field.errors }}
 </div>
+{% endif %}
 {% endwith %}

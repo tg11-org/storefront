@@ -1,0 +1,4 @@
+<form method="post" action="{% url 'dashboard:toggle' kind pk %}">
+  {% csrf_token %}
+  <button class="button small" type="submit" name="state" value="{% if on %}off{% else %}on{% endif %}" aria-label="{% if on %}{{ off_label }}{% else %}{{ on_label }}{% endif %} {{ name }}">{% if on %}{{ off_label }}{% else %}{{ on_label }}{% endif %}</button>
+</form>

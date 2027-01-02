@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% block title %}{{ product.name }} | Edit product | {{ store_settings.name|default:"TG11 Shop" }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Edit product</p>
+    <h1>{{ product.name }}</h1>
+  </div>
+  <div class="cart-actions">
+    {% if product.is_active %}<a class="button" href="{{ product.get_absolute_url }}">View in shop</a>{% endif %}
+    <a class="button" href="{% url 'dashboard:products' %}">All products</a>
+  </div>
+</section>
+<form method="post" enctype="multipart/form-data" class="card-stack">
+  {% csrf_token %}
+  {% if form.errors or variants.total_error_count or images.total_error_count %}<div class="flash error" role="alert">Nothing was saved yet. Please fix the highlighted fields below.</div>{% endif %}
+  <section class="detail-card dashboard-form">
+    <h2>Details</h2>
+    {{ form.non_field_errors }}
+    <div class="form-grid">
+      {% include 'includes/field.html' with field=form.is_active %}
+      {% include 'includes/field.html' with field=form.is_featured %}
+      {% include 'includes/field.html' with field=form.name wide=True %}
+      {% include 'includes/field.html' with field=form.short_description wide=True %}
+      {% include 'includes/field.html' with field=form.description %}
+    </div>
+    <details class="disclosure"{% if form.slug.errors or form.custom_request_label.errors or form.custom_request_help_text.errors %} open{% endif %}>
+      <summary>Web address, supplier and custom requests</summary>
+      <div class="disclosure-body form-grid">
+        {% include 'includes/field.html' with field=form.slug wide=True %}
+        {% include 'includes/field.html' with field=form.product_type %}
+        {% include 'includes/field.html' with field=form.default_source %}
+        {% include 'includes/field.html' with field=form.allow_custom_requests wide=True %}
+        {% include 'includes/field.html' with field=form.custom_request_label %}
+        {% include 'includes/field.html' with field=form.custom_request_help_text %}
+      </div>
+    </details>
+  </section>
+
+  <section class="detail-card dashboard-form">
+    <div>
+      <h2>Sizes, prices and stock</h2>
+      <p class="form-help">Prices cannot go below the lowest price allowed for the supplier cost. If one does, the shop raises it and tells you.</p>
+    </div>
+    {{ variants.management_form }}
+    {{ variants.non_form_errors }}
+    {% for variant in variants %}
+      <fieldset class="variant-row">
+        <legend>{% if variant.instance.pk %}{{ variant.instance.display_size_label }}{% else %}Add a size{% endif %}</legend>
+        {{ variant.id }}
+        {{ variant.non_field_errors }}
+        <div class="variant-main">
+          {% for field in variant.main_fields %}{% include 'includes/field.html' %}{% endfor %}
+        </div>
+        {% if variant.instance.pk %}
+          <label class="checkbox-row"><input type="radio" name="default_size" value="{{ variant.instance.pk }}"{% if variant.instance.pk|stringformat:"s" == default_id %} checked{% endif %}> <span>Use this price in product lists</span></label>
+        {% endif %}
+        <details class="disclosure"{% if variant.more_has_errors %} open{% endif %}>
+          <summary>Measurements, package and supplier</summary>
+          <div class="disclosure-body form-grid cols-3">
+            {% for field in variant.more_fields %}{% include 'includes/field.html' %}{% endfor %}
+          </div>
+        </details>
+      </fieldset>
+    {% endfor %}
+  </section>
+
+  <section class="detail-card dashboard-form">
+    <div>
+      <h2>Pictures</h2>
+      <p class="form-help">The picture with the lowest order number comes first.</p>
+    </div>
+    {{ images.management_form }}
+    {{ images.non_form_errors }}
+    {% if images.forms %}
+      <div class="picture-grid">
+        {% for image in images %}
+          <div class="mini-card">
+            {{ image.id }}
+            {{ image.non_field_errors }}
+            <img src="{{ image.instance.image.url }}" alt="{{ image.instance.alt_text }}" loading="lazy">
+            {% include 'includes/field.html' with field=image.alt_text %}
+            {% include 'includes/field.html' with field=image.sort_order %}
+            {% include 'includes/field.html' with field=image.DELETE label='Remove' %}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% include 'includes/field.html' with field=form.new_images %}
+    <p class="form-help">Product videos are still edited in the <a href="{% url 'admin:catalog_product_change' product.pk %}">full admin</a>.</p>
+  </section>
+
+  <div class="cart-actions form-action-dock">
+    <button class="button primary" type="submit">Save product</button>
+    <a class="button" href="{% url 'dashboard:products' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

@@ -40,7 +40,7 @@
     <div class="stack-list">
     {% for product in recent_products %}
       <article class="mini-card">
-        <strong>{{ product.name }}</strong>
+        <strong><a href="{% url 'dashboard:product_edit' product.pk %}">{{ product.name }}</a></strong>
         <p>{{ product.fulfillment_label }} · ${{ product.display_price }}</p>
       </article>
     {% empty %}
@@ -57,7 +57,7 @@
     <div class="stack-list">
     {% for page in recent_pages %}
       <article class="mini-card">
-        <strong>{{ page.title }}</strong>
+        <strong><a href="{% url 'dashboard:page_edit' page.pk %}">{{ page.title }}</a></strong>
         <p>{% if page.is_published %}Published{% else %}Draft{% endif %} · {{ page.products.count }} products</p>
       </article>
     {% empty %}

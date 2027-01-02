@@ -409,6 +409,9 @@ def calculate_cart_totals(cart, customer=None, shipping_address: dict | None = N
     promotions = _active_time_window(Promotion.objects.prefetch_related('scopes', 'scopes__products', 'scopes__pages').all()) if getattr(settings, 'ENABLE_PROMOTIONS', True) else Promotion.objects.none()
     if coupon:
         promotions = promotions.filter(id__in=coupon.promotions.values('id')) if coupon.promotions.exists() else promotions.none()
+    else:
+        # A promotion that belongs to a coupon only applies when its code is used.
+        promotions = promotions.filter(coupons__isnull=True)
 
     discount_total = Decimal('0.00')
     free_shipping = False
